@@ -220,6 +220,34 @@ test('English negation comes before the word', () => {
   assert.deepEqual(val(r2, 'symptoms'), ['vomiting']);
 });
 
+test('"<medicine> not given" in English', () => {
+  const r = parse('Sunita Yadav iron not given, calcium given');
+  assert.deepEqual(val(r, 'medicines'), ['calcium']);
+  assert.deepEqual(val(r, 'medicines_not_given'), ['ifa']);
+});
+
+test("\"doesn't have\" negates the next symptom", () => {
+  const r = parse("Pooja Kumari doesn't have fever");
+  assert.deepEqual(val(r, 'symptoms_absent'), ['fever']);
+});
+
+test('temperature said before the word', () => {
+  assert.equal(val(parse('Pooja ko 38 degree bukhar'), 'temperature_f'), 100);
+  assert.equal(val(parse('Ramesh Pal 101 fever'), 'temperature_f'), 101);
+});
+
+test('"nahi, 130 by 80" is a correction, not a plain no', () => {
+  const r = parse('nahi 130 by 80');
+  assert.equal(r.intent, 'visit');
+  assert.equal(r.correction, true);
+  assert.deepEqual(val(r, 'bp'), { systolic: 130, diastolic: 80 });
+});
+
+test('TB, diabetes and BP medicines', () => {
+  assert.deepEqual(val(parse('Ramesh Pal TB ki dava le raha hai'), 'medicines'), ['tb_medicine']);
+  assert.deepEqual(val(parse('Shanti Devi ko sugar ki dava di'), 'medicines'), ['diabetes_medicine']);
+});
+
 test('English yes / no', () => {
   assert.equal(parse('yes').intent, 'confirm_yes');
   assert.equal(parse('yes correct').intent, 'confirm_yes');

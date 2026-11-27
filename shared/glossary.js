@@ -25,6 +25,12 @@ export const MEDICINES = [
     phrases: ['vitamin a', 'vitamin e', 'vitamin ae', 'vitamin ki dava'] },
   { id: 'misoprostol', hi: 'मिसोप्रोस्टोल', en: 'Misoprostol',
     phrases: ['misoprostol', 'misoprostal'] },
+  { id: 'tb_medicine', hi: 'टीबी की दवा', en: 'TB medicine (DOTS)',
+    phrases: ['tb ki dava', 'tb ki goli', 'tibi ki dava', 'tibi ki goli', 'dots', 'tb medicine', 'tb ki davai'] },
+  { id: 'diabetes_medicine', hi: 'शुगर की दवा', en: 'Diabetes medicine',
+    phrases: ['sugar ki dava', 'sugar ki goli', 'shugar ki dava', 'sugar ki davai', 'metformin', 'diabetes ki dava', 'diabetes medicine'] },
+  { id: 'bp_medicine', hi: 'बीपी की दवा', en: 'BP medicine',
+    phrases: ['bp ki dava', 'bp ki goli', 'bipi ki dava', 'bipi ki goli', 'bp medicine', 'amlodipine'] },
 ];
 
 export const VACCINES = [

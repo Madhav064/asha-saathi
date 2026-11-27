@@ -68,7 +68,7 @@ export function PatientDetail({ id, onBack, refreshKey }) {
         <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
           {p.last_bp && <Info label={t('lastBp')} value={p.last_bp} />}
           {p.type === 'child' && <Info label={t('vaccinesLabel')} value={t('vaccinesGiven', p.vaccines_given.length)} />}
-          {p.notes && <Info label={t('note')} value={p.notes} wide />}
+          {p.notes && <Info label={t('note')} value={lang === 'hi' ? p.notes_hi || p.notes : p.notes} wide />}
         </dl>
       </div>
 

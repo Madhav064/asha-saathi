@@ -14,6 +14,7 @@ import { listen, speak, stopSpeaking, speechSupport } from '../lib/speech.js';
 import { ASK_FIELD } from '../lib/fields.js';
 import { LANGS, displayName } from '../lib/i18n.jsx';
 import { buildReadback } from '@shared/readback.js';
+import { applyCorrection, pickCandidate, VISIT_TYPE_FOR } from '@shared/corrections.js';
 
 const MIC_ERROR_KEY = { mic_denied: 'micDenied', no_mic: 'noMic', network: 'sttNetwork', unsupported: 'sttUnsupported' };
 
@@ -33,6 +34,9 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
   const stopRef = useRef(null);
   const draftRef = useRef(null);
   const failRef = useRef(0);
+  // Set when the mic is blocked/missing. Automatic listening (confirm, ask
+  // again) is skipped until the ASHA taps the mic herself and it works.
+  const micBlockedRef = useRef(!speechSupport.stt);
 
   const setDraft = (d) => { draftRef.current = d; setDraftState(d); };
   const newRun = () => ++runRef.current;
@@ -49,15 +53,18 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
 
   async function hear(purpose, run) {
     if (!speechSupport.stt) { setShowText(true); return null; }
+    if (micBlockedRef.current && purpose !== 'visit') return null;
     setListeningFor(purpose);
     setTranscript('');
     const { promise, stop } = listen({ lang: speechLang, onInterim: setTranscript });
     stopRef.current = stop;
     try {
       const text = await promise;
+      micBlockedRef.current = false;
       return stale(run) ? null : text;
     } catch (err) {
       if (stale(run)) return null;
+      micBlockedRef.current = true;
       setShowText(true);
       setMessage({ tone: 'error', text: t(MIC_ERROR_KEY[err.message] || 'sttUnsupported') });
       return null;
@@ -91,6 +98,9 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
   async function submitText(text) {
     const run = newRun();
     stopSpeaking();
+    stopListening();
+    setMessage(null);
+    setEditing(false);
     setTranscript(text);
     await handleText(text, 'text', run);
   }
@@ -164,10 +174,11 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
       const cands = draftRef.current?.candidates ?? [];
       let id = r.beneficiary?.id;
       if (!id && r.candidates.length && cands.length) {
-        // "Devi wali" style answers: pick the candidate the answer narrows to
         const overlap = r.candidates.filter((c) => cands.some((x) => x.id === c.id));
         if (overlap.length === 1) id = overlap[0].id;
       }
+      // "Kumari", "Devi wali", "Dinesh wali": only the part that differs
+      if (!id && cands.length) id = pickCandidate(text, cands)?.id;
       if (id && (!cands.length || cands.some((c) => c.id === id))) await choosePerson(findPerson(id), run);
     } catch { /* stay on the picker */ }
   }
@@ -176,8 +187,8 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
     if (!person) return;
     stopListening();
     const d = { ...draftRef.current, person, personConfidence: 'high', candidates: [] };
-    if (person.type === 'pregnant' && !d.fields.visit_type) d.fields = { ...d.fields, visit_type: { value: 'pregnancy', confidence: 'high' } };
-    if (person.type === 'child' && d.fields.visit_type?.value !== 'child') d.fields = { ...d.fields, visit_type: { value: 'child', confidence: 'high' } };
+    // The visit type follows the person she picked
+    d.fields = { ...d.fields, visit_type: { value: VISIT_TYPE_FOR[person.type] || 'other', confidence: 'high' } };
     setDraft(d);
     await proceedToConfirm(run);
   }
@@ -186,7 +197,7 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
 
   async function askField(field, question, run) {
     const ask = ASK_FIELD[field];
-    if (!ask || !speechSupport.stt) return null;
+    if (!ask || !speechSupport.stt || micBlockedRef.current) return null;
     setPhase('asking');
     setAskingField(field);
     try {
@@ -194,7 +205,7 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
         await say(attempt === 0 ? question : `${SAY.notHeard} ${ask.question[lang]}`, 'warn');
         if (stale(run)) return null;
         const text = await hear(`field:${field}`, run);
-        if (stale(run)) return null;
+        if (stale(run) || text === null) return null;
         if (!text) continue;
         const r = await api.parse(`${ask.prefix ?? ''}${text}${ask.suffix ?? ''}`, lang);
         if (stale(run)) return null;
@@ -244,11 +255,12 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
         if (stale(run)) return;
         if (r.intent === 'confirm_yes') { await save(run); return; }
         if (r.intent === 'confirm_no') { setEditing(true); await say(SAY.editHint); return; }
-        // A spoken correction ("nahi, BP 130 by 80") updates just those fields
-        const { visit_type: _ignore, ...corrections } = r.fields || {};
-        if (Object.keys(corrections).length) {
-          setDraft({ ...draftRef.current, fields: { ...draftRef.current.fields, ...corrections } });
-          answered = true; // loop round again and read back the corrected card
+        // A spoken correction ("nahi, BP 130 by 80", "aur bukhar bhi hai",
+        // "Meena Kumari thi") updates just what was said, then reads back again.
+        const corrected = applyCorrection(draftRef.current, r, findPerson);
+        if (corrected) {
+          setDraft(corrected);
+          answered = true;
           continue;
         }
         if (attempt === 0) { await say(SAY.yesOrNo); if (stale(run)) return; }
@@ -329,7 +341,11 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
 
   return {
     phase, transcript, draft, message, listeningFor, askingField, editing, showText,
-    setEditing, setShowText,
+    setEditing: (on) => {
+      if (on) { newRun(); stopListening(); stopSpeaking(); setListeningFor(null); setPhase((p) => (p === 'asking' ? 'confirm' : p)); }
+      setEditing(on);
+    },
+    setShowText,
     startVisit, submitText, stopListening, choosePerson, save, updateField, cancel,
   };
 }

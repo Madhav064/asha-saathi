@@ -11,7 +11,7 @@
 //     left empty and flagged so the app asks again for just that field.
 //   * Every field carries a confidence, so the UI can highlight weak ones.
 
-import { normalize } from './normalize.js';
+import { normalize, foldWord } from './normalize.js';
 import { wordsToNumbers, ordinalValue } from './numbers.js';
 import { G, NON_NAME_WORDS } from './glossary.js';
 import { similarity } from './fuzzy.js';
@@ -48,23 +48,30 @@ function anyPhrase(tokens, phrases) {
   return phrases.some((p) => findPhrase(tokens, p).length > 0);
 }
 
-// Hindi negates after the word ("sujan nahi hai"); English before it
-// ("no bleeding", "does not have fever").
+// Hindi negates after the word ("sujan nahi hai", "iron nahi di").
+// English negates before the word ("no bleeding", "does not have fever"),
+// except "<medicine> not given".
 const NEG = new Set(['nahi', 'nahin', 'nai', 'na', 'no', 'not', 'mat']);
 const NEG_AFTER = new Set(['nahi', 'nahin', 'nai', 'na', 'mat']);
-const NEG_BEFORE = new Set(['no', 'not', 'without', 'never', 'denies', 'koi']);
+const NOT_DONE = new Set(['given', 'giving', 'taken', 'taking', 'done', 'received', 'applied', 'available', 'gave', 'take']);
+const HAVE = new Set(['have', 'has', 'having', 'feel', 'feeling', 'complain', 'complaining', 'any']);
 const CLAUSE_BREAK = new Set(['aur', 'lekin', 'par', 'magar', 'but', 'and', 'or']);
 
 function isNegated(tokens, start, end) {
+  // after: "sujan nahi", "iron not given"
   for (let k = end; k < Math.min(tokens.length, end + 3); k++) {
     if (CLAUSE_BREAK.has(tokens[k])) break;
     if (NEG_AFTER.has(tokens[k])) return true;
+    if (tokens[k] === 'not' && NOT_DONE.has(tokens[k + 1])) return true;
   }
-  for (let k = start - 1; k >= Math.max(0, start - 3); k--) {
-    if (CLAUSE_BREAK.has(tokens[k])) break;
-    // "koi" only negates together with a later "nahi" ("koi sujan nahi"), handled above
-    if (NEG_BEFORE.has(tokens[k]) && tokens[k] !== 'koi') return true;
-  }
+  // before: "no bleeding", "without fever", "does not have fever", "no any pain"
+  const p1 = tokens[start - 1];
+  const p2 = tokens[start - 2];
+  if (['no', 'without', 'never', 'denies'].includes(p1)) return true;
+  if (p1 === 'not' && !NOT_DONE.has(tokens[start - 2])) return true;
+  if (HAVE.has(p1) && (p2 === 'not' || p2 === 'no' || p2 === 'dont' || p2 === 'doesnt')) return true;
+  // "doesn't have fever" arrives as "doesn t have fever" once the apostrophe is dropped
+  if (HAVE.has(p1) && p2 === 't' && ['doesn', 'don', 'didn'].includes(tokens[start - 3])) return true;
   return false;
 }
 
@@ -186,6 +193,20 @@ function extractByKeyword(tokens, words, { units = [], maxDist = 3 } = {}) {
   if (units.length) {
     for (let i = 1; i < tokens.length; i++) {
       if (units.includes(tokens[i]) && isNum(tokens[i - 1])) return { value: Number(tokens[i - 1]), confidence: 'high' };
+    }
+  }
+  return null;
+}
+
+// "38 degree bukhar", "101 fever": the number comes before the word
+function extractTempBefore(tokens) {
+  const DEGREE = new Set(['degree', 'degrees', 'digri', 'diggri', 'f', 'c', 'farenhait', 'fahrenheit', 'celsius'].map(foldWord));
+  for (let i = 0; i < tokens.length; i++) {
+    if (!isNum(tokens[i])) continue;
+    const n1 = tokens[i + 1];
+    if (DEGREE.has(n1) || G.temp.includes(n1)) {
+      const v = Number(tokens[i]);
+      if (v >= 35) return { value: v, confidence: 'high' };
     }
   }
   return null;
@@ -403,7 +424,7 @@ export function parseUtterance(raw, ctx = {}) {
   const checks = [
     ['weight_kg', extractByKeyword(tokens, G.weight, { units: G.weightUnits })],
     ['hb', extractByKeyword(tokens, G.hb, { maxDist: 2 })],
-    ['temperature_f', extractByKeyword(tokens, G.temp, { maxDist: 3 })],
+    ['temperature_f', extractByKeyword(tokens, G.temp, { maxDist: 3 }) || extractTempBefore(tokens)],
   ];
   for (const [key, got] of checks) {
     if (!got) continue;
@@ -428,7 +449,9 @@ export function parseUtterance(raw, ctx = {}) {
 
   // Intent if nothing else decided it
   const hasClinical = Object.keys(result.fields).some((k) => k !== 'visit_type');
-  if (result.intent === 'unknown' || (result.intent === 'confirm_yes' && hasClinical)) {
+  // "nahi, 130 by 80" is a correction, not a plain "no"
+  if (result.intent === 'confirm_no' && hasClinical) result.correction = true;
+  if (result.intent === 'unknown' || ((result.intent === 'confirm_yes' || result.intent === 'confirm_no') && hasClinical)) {
     if (hasClinical || result.beneficiary || result.candidates.length) result.intent = 'visit';
   }
 

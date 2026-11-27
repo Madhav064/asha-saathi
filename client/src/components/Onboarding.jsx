@@ -63,6 +63,10 @@ const STATES = [
   ['Sikkim', 'सिक्किम'], ['Tripura', 'त्रिपुरा'],
 ];
 
+// Hindi speech gives Devanagari digits: "९८७६५ ४३२१०" -> "9876543210"
+const toAsciiDigits = (s) => s.replace(/[०-९]/g, (d) => String('०१२३४५६७८९'.indexOf(d)));
+const phoneDigits = (s) => toAsciiDigits(s).replace(/\D/g, '');
+
 export function SignupScreen({ onDone, onBack }) {
   const { lang, t } = useLang();
   const [form, setForm] = useState({ name: '', village: '', district: '', state: 'Uttar Pradesh', phone: '' });
@@ -85,7 +89,7 @@ export function SignupScreen({ onDone, onBack }) {
     stopRef.current = stop;
     try {
       const text = (await promise).trim();
-      if (text) set(field, field === 'phone' ? text.replace(/\D/g, '').slice(-10) : text.replace(/[।.]+$/, ''));
+      if (text) set(field, field === 'phone' ? toAsciiDigits(text).replace(/\D/g, '').slice(-10) : text.replace(/[।.]+$/, ''));
     } catch {
       /* mic blocked: the field can still be typed */
     } finally {
@@ -98,7 +102,7 @@ export function SignupScreen({ onDone, onBack }) {
     const e = {};
     if (form.name.trim().length < 2) e.name = t('required');
     if (form.village.trim().length < 2) e.village = t('required');
-    const digits = form.phone.replace(/\D/g, '');
+    const digits = phoneDigits(form.phone);
     if (digits && !/^[6-9]\d{9}$/.test(digits)) e.phone = t('phoneInvalid');
     setErrors(e);
     return !Object.keys(e).length;
@@ -110,7 +114,7 @@ export function SignupScreen({ onDone, onBack }) {
     setBusy(true);
     setFailed(false);
     try {
-      const asha = await api.createAsha({ ...form, phone: form.phone.replace(/\D/g, ''), language: lang });
+      const asha = await api.createAsha({ ...form, phone: phoneDigits(form.phone), language: lang });
       onDone(asha, { isNew: true });
     } catch (err) {
       if (err.status === 422 && err.data?.fields) {

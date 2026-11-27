@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLang, displayName } from '../lib/i18n.jsx';
+import { speechSupport } from '../lib/speech.js';
 
 export default function Header({ asha, status, muted, onToggleMute, onSwitchLang, onSignOut, onResetDemo }) {
   const { lang, t } = useLang();
@@ -67,7 +68,7 @@ export default function Header({ asha, status, muted, onToggleMute, onSwitchLang
       </div>
       {status && (
         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-          <span className="rounded-full bg-white/10 px-2 py-0.5">{t('voiceChip')}</span>
+          <span className="rounded-full bg-white/10 px-2 py-0.5">{speechSupport.stt ? t('voiceChip') : t('voiceChipNone')}</span>
           <span className="rounded-full bg-white/10 px-2 py-0.5" title="Optional AI engines need a key">
             {aiReady ? t('aiOn') : t('aiOff')}
           </span>

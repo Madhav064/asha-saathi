@@ -44,6 +44,7 @@ api.get('/ashas/:id', (req, res) => {
 });
 
 api.patch('/ashas/:id', (req, res) => {
+  if (!getAsha(Number(req.params.id))) return res.status(404).json({ error: 'not_found' });
   const a = setAshaLanguage(Number(req.params.id), req.body?.language);
   if (!a) return res.status(422).json({ error: 'invalid_language' });
   res.json(a);
@@ -139,6 +140,9 @@ if (fs.existsSync(DIST)) {
 }
 
 app.use((err, _req, res, _next) => {
+  // Malformed JSON or an oversized body is the client's mistake, not a crash
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'too_large' });
   console.error(err);
   res.status(500).json({ error: 'server_error' });
 });

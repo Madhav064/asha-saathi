@@ -35,12 +35,22 @@ export default function App() {
 
   if (store.ashaId) setAshaId(store.ashaId);
 
+  // Keep every open tab on the same language/profile: without this, a tab
+  // still showing an old screen can overwrite what another tab just saved.
+  useEffect(() => {
+    const onStorage = (e) => { if (e.key === STORE_KEY) setStore(loadStore()); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const setLang = useCallback((l) => {
     update({ lang: l });
     if (store.ashaId) api.setLanguage(store.ashaId, l).catch(() => {});
   }, [store.ashaId, update]);
 
   const ctx = useMemo(() => ({ lang: lang || 'hi', t, setLang }), [lang, t, setLang]);
+  const signOut = useCallback(() => { setAshaId(null); update({ ashaId: null, justSignedUp: false }); }, [update]);
+  const signedUpSeen = useCallback(() => update({ justSignedUp: false }), [update]);
   document.documentElement.lang = lang || 'hi';
 
   let screen;
@@ -61,8 +71,8 @@ export default function App() {
       <MainApp
         key={store.ashaId}
         justSignedUp={store.justSignedUp}
-        onSignedUpSeen={() => update({ justSignedUp: false })}
-        onSignOut={() => { setAshaId(null); update({ ashaId: null, justSignedUp: false }); }}
+        onSignedUpSeen={signedUpSeen}
+        onSignOut={signOut}
       />
     );
   }
@@ -115,6 +125,8 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
   const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
   const switchLang = () => { flow.cancel(); setLang(lang === 'hi' ? 'en' : 'hi'); };
   const resetDemo = async () => {
+    // This deletes every visit she recorded, so ask first
+    if (!window.confirm(t('resetConfirm'))) return;
     flow.cancel();
     await api.resetDemo().catch(() => {});
     await refresh();

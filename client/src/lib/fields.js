@@ -13,6 +13,7 @@ const VISIT_TYPE = {
   en: { pregnancy: 'Pregnancy check-up', child: 'Child check-up', other: 'General visit' },
 };
 
+const monthsEn = (n) => `${n} month${n === 1 ? '' : 's'}`;
 const ordinalEn = (n) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -22,7 +23,7 @@ const ordinalEn = (n) => {
 export const FIELD_META = {
   visit_type: { hi: 'विज़िट', en: 'Visit type', fmt: { hi: (v) => VISIT_TYPE.hi[v] || v, en: (v) => VISIT_TYPE.en[v] || v } },
   pregnancy_month: { hi: 'गर्भ का महीना', en: 'Pregnancy month', editable: 'number', fmt: { hi: (v) => `${v}वाँ महीना`, en: (v) => `${ordinalEn(v)} month` } },
-  child_age_months: { hi: 'उम्र', en: 'Age', editable: 'number', fmt: { hi: (v) => `${v} महीने`, en: (v) => `${v} months` } },
+  child_age_months: { hi: 'उम्र', en: 'Age', editable: 'number', fmt: { hi: (v) => `${v} महीने`, en: (v) => monthsEn(v) } },
   bp: { hi: 'बीपी', en: 'Blood pressure', editable: 'bp', fmt: { hi: (v) => (v?.systolic ? `${v.systolic} / ${v.diastolic}` : '—'), en: (v) => (v?.systolic ? `${v.systolic} / ${v.diastolic}` : '—') } },
   bp_note: { hi: 'बीपी', en: 'Blood pressure', fmt: { hi: () => 'ठीक (नंबर नहीं बताया)', en: () => 'Normal (no number given)' } },
   weight_kg: { hi: 'वज़न', en: 'Weight', editable: 'number', fmt: { hi: (v) => `${v} किलो`, en: (v) => `${v} kg` } },
@@ -80,7 +81,7 @@ export function personSubtitle(p, lang = 'hi') {
   const bits = [];
   if (relName) bits.push(`${rel} ${relName}`.trim());
   if (p.type === 'pregnant' && p.pregnancy_month) bits.push(lang === 'hi' ? `${p.pregnancy_month}वाँ महीना` : `${ordinalEn(p.pregnancy_month)} month`);
-  if (p.type === 'child' && p.age_months !== null && p.age_months !== undefined) bits.push(lang === 'hi' ? `${p.age_months} महीने` : `${p.age_months} months`);
+  if (p.type === 'child' && p.age_months !== null && p.age_months !== undefined) bits.push(lang === 'hi' ? `${p.age_months} महीने` : monthsEn(p.age_months));
   if (p.type === 'other' && p.age) bits.push(lang === 'hi' ? `${p.age} साल` : `${p.age} yrs`);
   return bits.join(' · ');
 }

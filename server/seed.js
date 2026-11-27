@@ -25,22 +25,22 @@ export function seedBeneficiaries() {
       name: 'Meena Devi', name_hi: 'मीना देवी', type: 'pregnant',
       relation: 'husband', relation_name: 'Ramu', relation_name_hi: 'रामू', age: 24,
       lmp: daysAgo(186), last_bp: '128/84', phone: null,
-      notes: 'Second pregnancy',
+      notes: 'Second pregnancy', notes_hi: 'दूसरी गर्भावस्था',
     },
     {
       name: 'Meena Kumari', name_hi: 'मीना कुमारी', type: 'pregnant',
       relation: 'husband', relation_name: 'Dinesh', relation_name_hi: 'दिनेश', age: 21,
-      lmp: daysAgo(95), last_bp: '110/70', notes: 'First pregnancy',
+      lmp: daysAgo(95), last_bp: '110/70', notes: 'First pregnancy', notes_hi: 'पहली गर्भावस्था',
     },
     {
       name: 'Sunita Yadav', name_hi: 'सुनीता यादव', type: 'pregnant',
       relation: 'husband', relation_name: 'Rakesh', relation_name_hi: 'राकेश', age: 27,
-      lmp: daysAgo(240), last_bp: '118/76', notes: 'Hb was 9.2 last month',
+      lmp: daysAgo(240), last_bp: '118/76', notes: 'Hb was 9.2 last month', notes_hi: 'पिछले महीने एचबी 9.2 था',
     },
     {
       name: 'Pooja Kumari', name_hi: 'पूजा कुमारी', type: 'pregnant',
       relation: 'husband', relation_name: 'Sanjay', relation_name_hi: 'संजय', age: 19,
-      lmp: daysAgo(60), last_bp: null, notes: 'Registered last week',
+      lmp: daysAgo(60), last_bp: null, notes: 'Registered last week', notes_hi: 'पिछले हफ़्ते पंजीकरण हुआ',
     },
     // --- children under 2 ---
     {
@@ -67,12 +67,12 @@ export function seedBeneficiaries() {
     {
       name: 'Shanti Devi', name_hi: 'शांति देवी', type: 'other',
       relation: 'husband', relation_name: 'Late Mohan', relation_name_hi: 'स्व. मोहन', age: 62,
-      notes: 'Diabetes, on medicine',
+      notes: 'Diabetes, on medicine', notes_hi: 'शुगर (डायबिटीज़), दवा चल रही है',
     },
     {
       name: 'Ramesh Pal', name_hi: 'रमेश पाल', type: 'other',
       relation: 'father', relation_name: 'Hari Pal', relation_name_hi: 'हरि पाल', age: 38,
-      notes: 'TB treatment, month 3 of 6',
+      notes: 'TB treatment, month 3 of 6', notes_hi: 'टीबी का इलाज, 6 में से तीसरा महीना',
     },
   ];
 }

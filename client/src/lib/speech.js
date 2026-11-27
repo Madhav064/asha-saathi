@@ -38,9 +38,10 @@ export function hasHindiVoice() {
 }
 
 let muted = false;
+let speakToken = 0; // bumps on every speak/stop so a delayed speak() can tell it was cancelled
 export function setMuted(m) {
   muted = m;
-  if (m) window.speechSynthesis?.cancel();
+  if (m) stopSpeaking();
 }
 
 /** Speak text; resolves when finished (or after a safety timeout). */
@@ -49,6 +50,7 @@ export function speak(text, { lang = 'hi-IN', rate = 0.95 } = {}) {
     if (!text || muted || !speechSupport.tts) return resolve();
     const synth = window.speechSynthesis;
     synth.cancel();
+    const token = ++speakToken;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.rate = rate;
@@ -66,11 +68,13 @@ export function speak(text, { lang = 'hi-IN', rate = 0.95 } = {}) {
     const timer = setTimeout(finish, Math.max(2500, text.length * 110));
     u.onend = finish;
     u.onerror = finish;
-    synth.speak(u);
+    // Chrome can silently drop an utterance queued in the same tick as cancel()
+    setTimeout(() => { if (!done && token === speakToken && !muted) synth.speak(u); else finish(); }, 60);
   });
 }
 
 export function stopSpeaking() {
+  speakToken++;
   window.speechSynthesis?.cancel();
 }
 
@@ -102,13 +106,24 @@ export function listen({ lang = 'hi-IN', onInterim, maxMs = 15000 } = {}) {
     const settle = (fn, v) => { if (!settled) { settled = true; clearTimeout(stopTimer); fn(v); } };
 
     rec.onresult = (e) => {
+      // Rebuild from all results every time. On Android Chrome each new final
+      // result often repeats the earlier ones ("meena" / "meena devi" /
+      // "meena devi saatvan"), so a later result that starts with the text so
+      // far replaces it instead of being appended.
+      const finals = [];
       interimText = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript + ' ';
-        else interimText += r[0].transcript;
+      for (let i = 0; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.trim();
+        if (!t) continue;
+        if (!e.results[i].isFinal) { interimText = t; continue; }
+        const prev = finals[finals.length - 1];
+        if (prev && t.toLowerCase().startsWith(prev.toLowerCase())) finals[finals.length - 1] = t;
+        else if (!prev || !prev.toLowerCase().endsWith(t.toLowerCase())) finals.push(t);
       }
-      onInterim?.((finalText + interimText).trim());
+      finalText = finals.join(' ');
+      const live = interimText && !interimText.toLowerCase().startsWith(finalText.toLowerCase())
+        ? `${finalText} ${interimText}` : interimText || finalText;
+      onInterim?.(live.trim());
     };
     rec.onerror = (e) => {
       if (e.error === 'no-speech' || e.error === 'aborted') return settle(resolve, '');
@@ -117,7 +132,12 @@ export function listen({ lang = 'hi-IN', onInterim, maxMs = 15000 } = {}) {
       if (e.error === 'network') return settle(reject, new Error('network'));
       settle(reject, new Error(e.error || 'stt_error'));
     };
-    rec.onend = () => settle(resolve, (finalText || interimText).trim());
+    rec.onend = () => {
+      const f = finalText.trim();
+      const i = interimText.trim();
+      // If recognition stopped mid-phrase, keep the longer of final vs interim
+      settle(resolve, i.toLowerCase().startsWith(f.toLowerCase()) && i.length > f.length ? i : f || i);
+    };
 
     try {
       rec.start();

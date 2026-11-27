@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEMO_ASHA, seedBeneficiaries, pregnancyMonthFromLmp, ageInMonths } from './seed.js';
+import { nextDose } from '../shared/vaccines.js';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -66,10 +67,13 @@ db.exec(`
 `);
 
 // Databases created by the first version have no asha_id column yet.
-const cols = db.prepare('PRAGMA table_info(beneficiaries)').all().map((c) => c.name);
-if (!cols.includes('asha_id')) {
-  db.exec('ALTER TABLE beneficiaries ADD COLUMN asha_id INTEGER NOT NULL DEFAULT 1');
+// Columns added after the first release; add them to older databases.
+function ensureColumn(table, name, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
 }
+ensureColumn('beneficiaries', 'asha_id', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('beneficiaries', 'notes_hi', 'TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_beneficiaries_asha ON beneficiaries(asha_id)');
 
 const json = (s, fallback) => {
@@ -104,12 +108,12 @@ function hydrateAsha(row) {
 function seedHouseholds(ashaId) {
   const insert = db.prepare(`
     INSERT INTO beneficiaries (asha_id, name, name_hi, type, sex, age, relation, relation_name, relation_name_hi,
-                               lmp, dob, last_bp, vaccines_given, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+                               lmp, dob, last_bp, vaccines_given, notes, notes_hi)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const b of seedBeneficiaries()) {
     insert.run(ashaId, b.name, b.name_hi, b.type, b.sex ?? null, b.age ?? null, b.relation ?? null,
       b.relation_name ?? null, b.relation_name_hi ?? null, b.lmp ?? null, b.dob ?? null,
-      b.last_bp ?? null, JSON.stringify(b.vaccines_given ?? []), b.notes ?? null);
+      b.last_bp ?? null, JSON.stringify(b.vaccines_given ?? []), b.notes ?? null, b.notes_hi ?? null);
   }
 }
 
@@ -238,9 +242,16 @@ export function saveVisit(ashaId, { beneficiary_id, fields, raw_text, source = '
     }
     const vax = fields?.vaccines?.value ?? fields?.vaccines;
     if (Array.isArray(vax) && vax.length) {
-      const given = new Set(json(b.vaccines_given, []));
-      vax.forEach((v) => given.add(v));
-      db.prepare('UPDATE beneficiaries SET vaccines_given = ? WHERE id = ?').run(JSON.stringify([...given]), beneficiary_id);
+      const given = json(b.vaccines_given, []);
+      for (const v of vax) given.push(nextDose(v, given));
+      db.prepare('UPDATE beneficiaries SET vaccines_given = ? WHERE id = ?').run(JSON.stringify([...new Set(given)]), beneficiary_id);
+    }
+    // The ASHA's latest spoken month is the truth: move the LMP so the
+    // household list shows the same month she just reported.
+    const month = Number(fields?.pregnancy_month?.value ?? fields?.pregnancy_month);
+    if (b.type === 'pregnant' && month >= 1 && month <= 10 && month !== pregnancyMonthFromLmp(b.lmp)) {
+      const lmp = new Date(Date.now() - ((month - 1) * 30.4 + 15) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      db.prepare('UPDATE beneficiaries SET lmp = ? WHERE id = ?').run(lmp, beneficiary_id);
     }
     db.exec('COMMIT');
     const visit = hydrateVisit(db.prepare('SELECT * FROM visits WHERE id = ?').get(info.lastInsertRowid));
