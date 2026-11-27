@@ -93,9 +93,10 @@ export const NEGATIONS = ['nahi', 'nahin', 'nai', 'na', 'no', 'not', 'nahi hai',
 
 export const YES_WORDS = [
   'han', 'haan', 'ha', 'haa', 'haanji', 'hanji', 'ji', 'ji han', 'sahi', 'sahi hai', 'thik', 'theek',
-  'thik hai', 'theek hai', 'ok', 'okay', 'yes', 'yeah', 'hmm', 'bilkul', 'save', 'save karo', 'kar do',
+  'thik hai', 'theek hai', 'ok', 'okay', 'yes', 'yeah', 'yep', 'hmm', 'bilkul', 'save', 'save karo', 'kar do',
+  'correct', 'right', 'that is right', 'save it', 'confirm', 'sure',
 ];
-export const NO_WORDS = ['nahi', 'nahin', 'nai', 'na', 'no', 'galat', 'galat hai', 'badlo', 'badle', 'badlen', 'change', 'nope', 'cancel'];
+export const NO_WORDS = ['nahi', 'nahin', 'nai', 'na', 'no', 'galat', 'galat hai', 'badlo', 'badle', 'badlen', 'change', 'nope', 'cancel', 'wrong', 'incorrect', 'edit'];
 
 // Questions the ASHA can ask instead of reporting a visit (answered in Phase 2)
 export const QUESTION_PATTERNS = [

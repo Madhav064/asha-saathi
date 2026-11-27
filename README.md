@@ -38,6 +38,19 @@ Requires Node.js 22.13+ (uses the built-in `node:sqlite`).
 
 ---
 
+## First launch
+
+1. **Choose a language:** हिन्दी or English. This sets every label, the spoken prompts,
+   the speech recognition language (`hi-IN` / `en-IN`) and the read-back. Switch any time
+   with the **EN / हि** button in the top bar.
+2. **Create a profile:** name, village, district, state and an optional mobile number.
+   Every field has a 🎙 button, so the form can be filled by voice. A new profile gets
+   10 sample families so the app can be tried right away.
+3. Or tap **Try the demo profile (Kamla Devi, Rampur)** to skip signup.
+
+> Profiles are a prototype: the app remembers which ASHA is using the phone. There are no
+> passwords. Real login (mobile OTP) is planned for the full version.
+
 ## Try these
 
 Tap the mic and say (Hindi, Hinglish or English numbers all work):
@@ -108,12 +121,16 @@ docker-compose.yml
 
 ### API
 
+All household and visit endpoints are scoped to the ASHA in the `X-Asha-Id` header (demo ASHA = 1).
+
 | Method | Path | Purpose |
 |---|---|---|
+| POST | `/api/ashas` | Sign up: `{ name, village, district?, state?, phone?, language }` |
+| GET / PATCH | `/api/ashas/:id` | Read a profile / change its language |
 | GET | `/api/status` | ASHA profile and which engines are active / "key not set" |
 | GET | `/api/beneficiaries` | Households with pregnancy month / child age |
 | GET | `/api/beneficiaries/:id` | One record with visit history |
-| POST | `/api/parse` | `{ text }` → structured fields + Hindi read-back |
+| POST | `/api/parse` | `{ text, lang }` → structured fields + read-back in Hindi or English |
 | POST | `/api/visits` | Save a confirmed visit (validated, idempotent by `client_id`) |
 | POST | `/api/demo/reset` | Restore the sample data |
 

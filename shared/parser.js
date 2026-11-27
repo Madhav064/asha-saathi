@@ -48,13 +48,22 @@ function anyPhrase(tokens, phrases) {
   return phrases.some((p) => findPhrase(tokens, p).length > 0);
 }
 
+// Hindi negates after the word ("sujan nahi hai"); English before it
+// ("no bleeding", "does not have fever").
 const NEG = new Set(['nahi', 'nahin', 'nai', 'na', 'no', 'not', 'mat']);
+const NEG_AFTER = new Set(['nahi', 'nahin', 'nai', 'na', 'mat']);
+const NEG_BEFORE = new Set(['no', 'not', 'without', 'never', 'denies', 'koi']);
 const CLAUSE_BREAK = new Set(['aur', 'lekin', 'par', 'magar', 'but', 'and', 'or']);
 
-function isNegated(tokens, end) {
+function isNegated(tokens, start, end) {
   for (let k = end; k < Math.min(tokens.length, end + 3); k++) {
-    if (CLAUSE_BREAK.has(tokens[k])) return false;
-    if (NEG.has(tokens[k])) return true;
+    if (CLAUSE_BREAK.has(tokens[k])) break;
+    if (NEG_AFTER.has(tokens[k])) return true;
+  }
+  for (let k = start - 1; k >= Math.max(0, start - 3); k--) {
+    if (CLAUSE_BREAK.has(tokens[k])) break;
+    // "koi" only negates together with a later "nahi" ("koi sujan nahi"), handled above
+    if (NEG_BEFORE.has(tokens[k]) && tokens[k] !== 'koi') return true;
   }
   return false;
 }
@@ -75,7 +84,7 @@ function findConcepts(tokens, concepts) {
     }
     if (!hit) continue;
     spans.push(hit.span);
-    if (!hit.phraseHasNeg && isNegated(tokens, hit.span[1])) absent.push(c.id);
+    if (!hit.phraseHasNeg && isNegated(tokens, hit.span[0], hit.span[1])) absent.push(c.id);
     else present.push(c.id);
   }
   return { present, absent, spans };
@@ -290,6 +299,28 @@ const ASK_AGAIN_HI = {
   child_age_months: 'बच्चा कितने महीने का है?',
 };
 
+const ASK_AGAIN_EN = {
+  bp: 'What was the BP? Tell me both the upper and lower numbers.',
+  pregnancy_month: 'Which month of pregnancy is it?',
+  weight_kg: 'What was the weight?',
+  hb: 'What was the Hb?',
+  temperature_f: 'What was the temperature?',
+  child_age_months: 'How many months old is the baby?',
+};
+
+/** English version of a warning, built from its code (the Hindi one is set inline). */
+function englishMessage(w, result) {
+  const label = { bp: 'BP', pregnancy_month: 'month', weight_kg: 'weight', hb: 'Hb', temperature_f: 'temperature', child_age_months: 'age' }[w.field];
+  switch (w.code) {
+    case 'empty': return "I couldn't hear clearly. Please say it again.";
+    case 'out_of_range': return `${label ? label + ' ' : ''}${w.heard} doesn't look right. ${ASK_AGAIN_EN[w.field] ?? ''}`.trim();
+    case 'partial': return `I heard BP ${w.heard}. ${ASK_AGAIN_EN.bp}`;
+    case 'not_found': return 'Whose house did you visit? Please say the name again.';
+    case 'ambiguous': return `${result.candidates.slice(0, 2).map((c) => c.name).join(' or ')}?`;
+    default: return w.message_hi;
+  }
+}
+
 function field(value, confidence, extra = {}) {
   return { value, confidence, ...extra };
 }
@@ -316,7 +347,7 @@ export function parseUtterance(raw, ctx = {}) {
 
   if (!tokens.length) {
     result.warnings.push({ field: null, code: 'empty', message_hi: 'आवाज़ साफ़ नहीं आई, फिर से बोलिए।' });
-    return result;
+    return withEnglish(result);
   }
 
   const intent = detectIntent(tokens);
@@ -412,7 +443,12 @@ export function parseUtterance(raw, ctx = {}) {
     }
   }
 
+  return withEnglish(result);
+}
+
+function withEnglish(result) {
+  for (const w of result.warnings) w.message_en = englishMessage(w, result);
   return result;
 }
 
-export { ASK_AGAIN_HI };
+export { ASK_AGAIN_HI, ASK_AGAIN_EN };

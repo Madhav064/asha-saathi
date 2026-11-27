@@ -1,37 +1,87 @@
-export default function Header({ asha, status, muted, onToggleMute }) {
+import { useEffect, useRef, useState } from 'react';
+import { useLang, displayName } from '../lib/i18n.jsx';
+
+export default function Header({ asha, status, muted, onToggleMute, onSwitchLang, onSignOut, onResetDemo }) {
+  const { lang, t } = useLang();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const understanding = status?.engines?.understanding;
   const aiReady = understanding?.options?.some((o) => o.id !== 'builtin' && o.ready);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e) => { if (!menuRef.current?.contains(e.target)) setMenuOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menuOpen]);
+
+  const village = lang === 'hi' ? asha?.village_hi || asha?.village : asha?.village;
+
   return (
     <header className="bg-brand-700 text-white px-4 pt-[max(env(safe-area-inset-top),0.75rem)] pb-3 shadow-md">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <img src="/icon.svg" alt="" className="w-9 h-9 rounded-lg ring-1 ring-white/20" />
           <div className="min-w-0">
-            <h1 className="text-lg font-bold leading-tight">आशा साथी <span className="font-normal text-white/70 text-sm">ASHA Saathi</span></h1>
-            <p className="text-sm text-white/80 truncate">
-              {asha ? `${asha.name_hi} · ${asha.village_hi}` : '…'}
-            </p>
+            <h1 className="text-lg font-bold leading-tight truncate">{t('appName')} <span className="hidden min-[420px]:inline font-normal text-white/70 text-sm">{t('appNameAlt')}</span></h1>
+            <p className="text-sm text-white/80 truncate">{asha ? `${displayName(asha, lang)} · ${village}` : '…'}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onToggleMute}
-          aria-pressed={muted}
-          aria-label={muted ? 'आवाज़ चालू करें' : 'आवाज़ बंद करें'}
-          className="shrink-0 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/25 grid place-items-center"
-        >
-          {muted ? <SpeakerOff /> : <SpeakerOn />}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onSwitchLang}
+            aria-label={t('switchLang')}
+            className="h-11 min-w-11 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold"
+          >
+            {lang === 'hi' ? 'EN' : 'हि'}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? t('muteOn') : t('muteOff')}
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 active:bg-white/25 grid place-items-center"
+          >
+            {muted ? <SpeakerOff /> : <SpeakerOn />}
+          </button>
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label={t('menu')}
+              aria-expanded={menuOpen}
+              className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 grid place-items-center text-xl leading-none"
+            >
+              ⋮
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-64 rounded-xl bg-white text-ink shadow-xl border border-stone-200 overflow-hidden z-20" role="menu">
+                <MenuItem onClick={() => { setMenuOpen(false); onSwitchLang(); }}>🌐 {t('switchLang')}</MenuItem>
+                <MenuItem onClick={() => { setMenuOpen(false); onResetDemo(); }}>↺ {t('resetDemo')}</MenuItem>
+                <MenuItem onClick={() => { setMenuOpen(false); onSignOut(); }}>👤 {t('signOut')}</MenuItem>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
       {status && (
         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-          <span className="rounded-full bg-white/10 px-2 py-0.5">🎙 आवाज़: ब्राउज़र (hi-IN)</span>
+          <span className="rounded-full bg-white/10 px-2 py-0.5">{t('voiceChip')}</span>
           <span className="rounded-full bg-white/10 px-2 py-0.5" title="Optional AI engines need a key">
-            {aiReady ? '✨ AI समझ: चालू' : '🧠 समझ: बिल्ट-इन पार्सर · AI key not set'}
+            {aiReady ? t('aiOn') : t('aiOff')}
           </span>
         </div>
       )}
     </header>
+  );
+}
+
+function MenuItem({ onClick, children }) {
+  return (
+    <button type="button" role="menuitem" onClick={onClick} className="w-full text-left px-4 py-3 text-[15px] hover:bg-stone-50 active:bg-stone-100 border-b border-stone-100 last:border-0">
+      {children}
+    </button>
   );
 }
 

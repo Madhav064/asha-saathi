@@ -6,7 +6,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  seedIfEmpty, resetDemo, getAsha, listBeneficiaries, getBeneficiary, recentVisits, saveVisit,
+  seedIfEmpty, resetDemo, getAsha, validateAsha, createAsha, setAshaLanguage,
+  listBeneficiaries, getBeneficiary, recentVisits, saveVisit,
 } from './db.js';
 import { engineStatus } from './engines.js';
 import { parseUtterance } from '../shared/parser.js';
@@ -26,32 +27,65 @@ const api = express.Router();
 
 api.get('/health', (_req, res) => res.json({ ok: true }));
 
-api.get('/status', (_req, res) => {
-  res.json({ asha: getAsha(), engines: engineStatus() });
+// ---- ASHA profiles ---------------------------------------------------------
+// A prototype profile, not real authentication: the app remembers which ASHA
+// is using this phone and sends her id in the X-Asha-Id header.
+
+api.post('/ashas', (req, res) => {
+  const { value, errors } = validateAsha(req.body ?? {});
+  if (errors) return res.status(422).json({ error: 'invalid_fields', fields: errors });
+  res.status(201).json(createAsha(value));
 });
 
-api.get('/beneficiaries', (_req, res) => {
-  res.json(listBeneficiaries());
+api.get('/ashas/:id', (req, res) => {
+  const a = getAsha(Number(req.params.id));
+  if (!a) return res.status(404).json({ error: 'not_found' });
+  res.json(a);
 });
 
-api.get('/beneficiaries/:id', (req, res) => {
-  const b = getBeneficiary(Number(req.params.id));
+api.patch('/ashas/:id', (req, res) => {
+  const a = setAshaLanguage(Number(req.params.id), req.body?.language);
+  if (!a) return res.status(422).json({ error: 'invalid_language' });
+  res.json(a);
+});
+
+// Everything below belongs to the ASHA named in X-Asha-Id (demo ASHA = 1)
+function withAsha(req, res, next) {
+  const id = Number(req.get('x-asha-id')) || 1;
+  const asha = getAsha(id);
+  if (!asha) return res.status(401).json({ error: 'unknown_asha' });
+  req.asha = asha;
+  next();
+}
+
+api.get('/status', withAsha, (req, res) => {
+  res.json({ asha: req.asha, engines: engineStatus() });
+});
+
+api.get('/beneficiaries', withAsha, (req, res) => {
+  res.json(listBeneficiaries(req.asha.id));
+});
+
+api.get('/beneficiaries/:id', withAsha, (req, res) => {
+  const b = getBeneficiary(req.asha.id, Number(req.params.id));
   if (!b) return res.status(404).json({ error: 'not_found' });
   res.json(b);
 });
 
-api.get('/visits', (req, res) => {
+api.get('/visits', withAsha, (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
-  res.json(recentVisits(limit));
+  res.json(recentVisits(req.asha.id, limit));
 });
 
-// Understand one spoken note. Returns structured fields + the Hindi read-back.
-api.post('/parse', (req, res) => {
+// Understand one spoken note. Returns structured fields + the read-back
+// sentence in the ASHA's language (hi / en).
+api.post('/parse', withAsha, (req, res) => {
   const text = String(req.body?.text ?? '').slice(0, 2000);
-  const beneficiaries = listBeneficiaries();
+  const lang = req.body?.lang === 'en' ? 'en' : 'hi';
+  const beneficiaries = listBeneficiaries(req.asha.id);
   const result = parseUtterance(text, { beneficiaries });
   const person = result.beneficiary ? beneficiaries.find((b) => b.id === result.beneficiary.id) : null;
-  result.readback = result.intent === 'visit' ? buildReadback(result.fields, person) : null;
+  result.readback = result.intent === 'visit' ? buildReadback(result.fields, person, { lang }) : null;
   res.json(result);
 });
 
@@ -74,22 +108,22 @@ function validateFields(fields) {
   return errors;
 }
 
-api.post('/visits', (req, res) => {
+api.post('/visits', withAsha, (req, res) => {
   const { beneficiary_id, fields, raw_text, source, engine, client_id, visit_type } = req.body ?? {};
   if (!beneficiary_id) return res.status(400).json({ error: 'beneficiary_required' });
   const errors = validateFields(fields);
   if (errors.length) return res.status(422).json({ error: 'invalid_fields', fields: errors });
   try {
-    const out = saveVisit({ beneficiary_id: Number(beneficiary_id), fields, raw_text, source, engine, client_id, visit_type });
+    const out = saveVisit(req.asha.id, { beneficiary_id: Number(beneficiary_id), fields, raw_text, source, engine, client_id, visit_type });
     res.status(out.duplicate ? 200 : 201).json(out);
   } catch (e) {
     res.status(e.status || 500).json({ error: e.message });
   }
 });
 
-// Demo helper: put the sample data back
-api.post('/demo/reset', (_req, res) => {
-  resetDemo();
+// Demo helper: put this ASHA's sample households back
+api.post('/demo/reset', withAsha, (req, res) => {
+  resetDemo(req.asha.id);
   res.json({ ok: true });
 });
 

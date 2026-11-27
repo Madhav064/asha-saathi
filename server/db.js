@@ -1,10 +1,13 @@
 // SQLite storage using Node's built-in node:sqlite (no native build step,
 // so the Docker image stays small and `docker compose up` just works).
+//
+// Each ASHA has her own households. A new ASHA who signs up gets a copy of
+// the sample households so she can try the app straight away.
 
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ASHA, seedBeneficiaries, pregnancyMonthFromLmp, ageInMonths } from './seed.js';
+import { DEMO_ASHA, seedBeneficiaries, pregnancyMonthFromLmp, ageInMonths } from './seed.js';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -13,8 +16,23 @@ export const db = new DatabaseSync(path.join(DATA_DIR, 'asha-saathi.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS ashas (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    name_hi     TEXT,
+    village     TEXT NOT NULL,
+    village_hi  TEXT,
+    district    TEXT,
+    state       TEXT,
+    phone       TEXT,
+    language    TEXT NOT NULL DEFAULT 'hi' CHECK (language IN ('hi','en')),
+    is_demo     INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS beneficiaries (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    asha_id          INTEGER NOT NULL DEFAULT 1 REFERENCES ashas(id) ON DELETE CASCADE,
     name             TEXT NOT NULL,
     name_hi          TEXT,
     type             TEXT NOT NULL CHECK (type IN ('pregnant','child','other')),
@@ -47,6 +65,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_visits_beneficiary ON visits(beneficiary_id, visited_at DESC);
 `);
 
+// Databases created by the first version have no asha_id column yet.
+const cols = db.prepare('PRAGMA table_info(beneficiaries)').all().map((c) => c.name);
+if (!cols.includes('asha_id')) {
+  db.exec('ALTER TABLE beneficiaries ADD COLUMN asha_id INTEGER NOT NULL DEFAULT 1');
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_beneficiaries_asha ON beneficiaries(asha_id)');
+
 const json = (s, fallback) => {
   try { return s ? JSON.parse(s) : fallback; } catch { return fallback; }
 };
@@ -67,55 +92,123 @@ function hydrateVisit(row) {
   return { ...row, fields: json(row.fields, {}) };
 }
 
-export function seedIfEmpty() {
-  const { n } = db.prepare('SELECT COUNT(*) AS n FROM beneficiaries').get();
-  if (n > 0) return false;
+function hydrateAsha(row) {
+  if (!row) return null;
+  return { ...row, is_demo: Boolean(row.is_demo) };
+}
+
+// ---------------------------------------------------------------------------
+// ASHA profiles
+// ---------------------------------------------------------------------------
+
+function seedHouseholds(ashaId) {
   const insert = db.prepare(`
-    INSERT INTO beneficiaries (name, name_hi, type, sex, age, relation, relation_name, relation_name_hi,
+    INSERT INTO beneficiaries (asha_id, name, name_hi, type, sex, age, relation, relation_name, relation_name_hi,
                                lmp, dob, last_bp, vaccines_given, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const b of seedBeneficiaries()) {
-    insert.run(b.name, b.name_hi, b.type, b.sex ?? null, b.age ?? null, b.relation ?? null,
+    insert.run(ashaId, b.name, b.name_hi, b.type, b.sex ?? null, b.age ?? null, b.relation ?? null,
       b.relation_name ?? null, b.relation_name_hi ?? null, b.lmp ?? null, b.dob ?? null,
       b.last_bp ?? null, JSON.stringify(b.vaccines_given ?? []), b.notes ?? null);
   }
-  return true;
 }
 
-export function resetDemo() {
-  db.exec('DELETE FROM visits; DELETE FROM beneficiaries; DELETE FROM sqlite_sequence;');
-  seedIfEmpty();
+export function seedIfEmpty() {
+  const demo = db.prepare('SELECT id FROM ashas WHERE id = 1').get();
+  if (!demo) {
+    db.prepare(`INSERT INTO ashas (id, name, name_hi, village, village_hi, district, state, language, is_demo)
+                VALUES (1, ?, ?, ?, ?, ?, ?, 'hi', 1)`)
+      .run(DEMO_ASHA.name, DEMO_ASHA.name_hi, DEMO_ASHA.village, DEMO_ASHA.village_hi, DEMO_ASHA.district, DEMO_ASHA.state);
+  }
+  const { n } = db.prepare('SELECT COUNT(*) AS n FROM beneficiaries WHERE asha_id = 1').get();
+  if (n === 0) seedHouseholds(1);
 }
 
-export function getAsha() {
-  return ASHA;
+export function getAsha(id) {
+  return hydrateAsha(db.prepare('SELECT * FROM ashas WHERE id = ?').get(id));
 }
 
-export function listBeneficiaries() {
+const PHONE_RE = /^[6-9]\d{9}$/;
+const LANGS = new Set(['hi', 'en']);
+
+/** Validate signup input. Returns { value } or { errors }. */
+export function validateAsha(input) {
+  const errors = {};
+  const clean = (s, max = 60) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const value = {
+    name: clean(input.name),
+    village: clean(input.village),
+    district: clean(input.district) || null,
+    state: clean(input.state) || null,
+    phone: String(input.phone ?? '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '') || null,
+    language: LANGS.has(input.language) ? input.language : 'hi',
+  };
+  if (value.name.length < 2) errors.name = 'required';
+  if (value.village.length < 2) errors.village = 'required';
+  if (value.phone && !PHONE_RE.test(value.phone)) errors.phone = 'invalid';
+  return Object.keys(errors).length ? { errors } : { value };
+}
+
+export function createAsha(value) {
+  db.exec('BEGIN');
+  try {
+    // A name typed in Devanagari is also her Hindi display name
+    const dev = (s) => (/[ऀ-ॿ]/.test(s) ? s : null);
+    const info = db.prepare(`INSERT INTO ashas (name, name_hi, village, village_hi, district, state, phone, language)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(value.name, dev(value.name), value.village, dev(value.village), value.district, value.state, value.phone, value.language);
+    seedHouseholds(Number(info.lastInsertRowid));
+    db.exec('COMMIT');
+    return getAsha(Number(info.lastInsertRowid));
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+export function setAshaLanguage(id, language) {
+  if (!LANGS.has(language)) return null;
+  db.prepare('UPDATE ashas SET language = ? WHERE id = ?').run(language, id);
+  return getAsha(id);
+}
+
+/** Put this ASHA's households back to the sample data. */
+export function resetDemo(ashaId) {
+  db.prepare('DELETE FROM beneficiaries WHERE asha_id = ?').run(ashaId);
+  seedHouseholds(ashaId);
+}
+
+// ---------------------------------------------------------------------------
+// Households & visits (always scoped to one ASHA)
+// ---------------------------------------------------------------------------
+
+export function listBeneficiaries(ashaId) {
   const rows = db.prepare(`
     SELECT b.*,
            (SELECT MAX(visited_at) FROM visits v WHERE v.beneficiary_id = b.id) AS last_visit_at,
            (SELECT COUNT(*) FROM visits v WHERE v.beneficiary_id = b.id) AS visit_count
     FROM beneficiaries b
+    WHERE b.asha_id = ?
     ORDER BY b.high_risk DESC,
              CASE b.type WHEN 'pregnant' THEN 0 WHEN 'child' THEN 1 ELSE 2 END,
-             b.name`).all();
+             b.name`).all(ashaId);
   return rows.map(hydrate);
 }
 
-export function getBeneficiary(id) {
-  const b = hydrate(db.prepare('SELECT * FROM beneficiaries WHERE id = ?').get(id));
+export function getBeneficiary(ashaId, id) {
+  const b = hydrate(db.prepare('SELECT * FROM beneficiaries WHERE id = ? AND asha_id = ?').get(id, ashaId));
   if (!b) return null;
   b.visits = db.prepare('SELECT * FROM visits WHERE beneficiary_id = ? ORDER BY visited_at DESC, id DESC LIMIT 50')
     .all(id).map(hydrateVisit);
   return b;
 }
 
-export function recentVisits(limit = 10) {
+export function recentVisits(ashaId, limit = 10) {
   return db.prepare(`
     SELECT v.*, b.name, b.name_hi, b.type
     FROM visits v JOIN beneficiaries b ON b.id = v.beneficiary_id
-    ORDER BY v.visited_at DESC, v.id DESC LIMIT ?`).all(limit).map(hydrateVisit);
+    WHERE b.asha_id = ?
+    ORDER BY v.visited_at DESC, v.id DESC LIMIT ?`).all(ashaId, limit).map(hydrateVisit);
 }
 
 /**
@@ -123,8 +216,8 @@ export function recentVisits(limit = 10) {
  * (last BP, vaccines given). Idempotent on client_id so an offline retry
  * never creates a duplicate.
  */
-export function saveVisit({ beneficiary_id, fields, raw_text, source = 'voice', engine = 'builtin', client_id = null, visit_type = null }) {
-  const b = db.prepare('SELECT * FROM beneficiaries WHERE id = ?').get(beneficiary_id);
+export function saveVisit(ashaId, { beneficiary_id, fields, raw_text, source = 'voice', engine = 'builtin', client_id = null, visit_type = null }) {
+  const b = db.prepare('SELECT * FROM beneficiaries WHERE id = ? AND asha_id = ?').get(beneficiary_id, ashaId);
   if (!b) throw Object.assign(new Error('Beneficiary not found'), { status: 404 });
 
   if (client_id) {

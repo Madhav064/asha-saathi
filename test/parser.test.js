@@ -193,3 +193,42 @@ test('read-back sentence in Hindi', () => {
   assert.match(text, /^मीना देवी, सातवाँ महीना, बीपी 140 बटा 90, आयरन की गोली दी/);
   assert.match(text, /सही है\?$/);
 });
+
+test('read-back sentence in English', () => {
+  const r = parse('Meena Devi, 7th month, BP 140 by 90, iron tablet given, swelling in feet');
+  const person = people.find((p) => p.name === 'Meena Devi');
+  const text = buildReadback(r.fields, person, { lang: 'en' });
+  assert.match(text, /^Meena Devi, 7th month, BP 140 over 90, Iron \(IFA\) tablets given/);
+  assert.match(text, /Is that right\?$/);
+});
+
+test('English speech (en-IN recognition) is understood too', () => {
+  const r = parse('Sunita Yadav, blood pressure one twenty by eighty, weight 58 kg, she has headache and vomiting');
+  assert.equal(r.beneficiary?.name, 'Sunita Yadav');
+  assert.deepEqual(val(r, 'bp'), { systolic: 120, diastolic: 80 });
+  assert.equal(val(r, 'weight_kg'), 58);
+  assert.ok(val(r, 'symptoms').includes('headache'));
+  assert.ok(val(r, 'symptoms').includes('vomiting'));
+});
+
+test('English negation comes before the word', () => {
+  const r = parse('Sunita Yadav, 8th month, BP 130 by 85, calcium given, she has headache, no bleeding');
+  assert.deepEqual(val(r, 'symptoms'), ['headache']);
+  assert.deepEqual(val(r, 'symptoms_absent'), ['bleeding']);
+  const r2 = parse('Pooja Kumari does not have fever but has vomiting');
+  assert.deepEqual(val(r2, 'symptoms_absent'), ['fever']);
+  assert.deepEqual(val(r2, 'symptoms'), ['vomiting']);
+});
+
+test('English yes / no', () => {
+  assert.equal(parse('yes').intent, 'confirm_yes');
+  assert.equal(parse('yes correct').intent, 'confirm_yes');
+  assert.equal(parse('no').intent, 'confirm_no');
+  assert.equal(parse('no wrong').intent, 'confirm_no');
+});
+
+test('warnings carry an English message', () => {
+  const r = parse('Meena Devi ka BP 140 tha');
+  const w = r.warnings.find((x) => x.field === 'bp');
+  assert.match(w.message_en, /^I heard BP 140\./);
+});

@@ -12,31 +12,14 @@ import { useCallback, useRef, useState } from 'react';
 import { api, newClientId } from '../lib/api.js';
 import { listen, speak, stopSpeaking, speechSupport } from '../lib/speech.js';
 import { ASK_FIELD } from '../lib/fields.js';
+import { LANGS, displayName } from '../lib/i18n.jsx';
 import { buildReadback } from '@shared/readback.js';
 
-const SAY = {
-  prompt: 'बताइए, किसके घर गई थीं?',
-  notHeard: 'आवाज़ साफ़ नहीं आई, फिर से बोलिए।',
-  notUnderstood: 'समझ नहीं आया। नाम और क्या किया, वह बताइए।',
-  typeInstead: 'आप लिखकर भी बता सकती हैं।',
-  yesOrNo: 'हाँ या ना बोलिए।',
-  editHint: 'जो गलत है, उस लाइन पर टैप करके बदलें।',
-  saved: 'सेव हो गया।',
-  whichPerson: 'किसके घर गई थीं? नाम फिर से बताइए।',
-  questionLater: 'यह सवाल समझ गई। इसका जवाब अगले अपडेट में आएगा।',
-  visitFirst: 'पहले विज़िट के बारे में बताइए।',
-  serverDown: 'सर्वर से जुड़ नहीं पाए। थोड़ी देर में फिर कोशिश करें।',
-  invalid: 'कुछ नंबर सही नहीं लग रहे। पीली लाइन ठीक करें।',
-};
+const MIC_ERROR_KEY = { mic_denied: 'micDenied', no_mic: 'noMic', network: 'sttNetwork', unsupported: 'sttUnsupported' };
 
-const MIC_ERRORS = {
-  mic_denied: 'माइक की अनुमति नहीं मिली। ब्राउज़र में माइक Allow करें, या लिखकर बताइए।',
-  no_mic: 'माइक नहीं मिला। लिखकर बताइए।',
-  network: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए। अभी लिखकर बताइए।',
-  unsupported: 'इस ब्राउज़र में आवाज़ नहीं चलती। Chrome खोलें या लिखकर बताइए।',
-};
-
-export function useVisitFlow({ people, onSaved }) {
+export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
+  const speechLang = LANGS[lang]?.speech || 'hi-IN';
+  const SAY = new Proxy({}, { get: (_o, k) => t(`say${k[0].toUpperCase()}${k.slice(1)}`) });
   const [phase, setPhase] = useState('idle');
   const [transcript, setTranscript] = useState('');
   const [draft, setDraftState] = useState(null);
@@ -58,8 +41,9 @@ export function useVisitFlow({ people, onSaved }) {
 
   const say = async (text, tone = 'info') => {
     setMessage({ tone, text });
-    await speak(text);
+    await speak(text, { lang: speechLang });
   };
+  const warnText = (w) => (lang === 'en' ? w.message_en || w.message_hi : w.message_hi);
 
   // ---- listening -----------------------------------------------------------
 
@@ -67,7 +51,7 @@ export function useVisitFlow({ people, onSaved }) {
     if (!speechSupport.stt) { setShowText(true); return null; }
     setListeningFor(purpose);
     setTranscript('');
-    const { promise, stop } = listen({ onInterim: setTranscript });
+    const { promise, stop } = listen({ lang: speechLang, onInterim: setTranscript });
     stopRef.current = stop;
     try {
       const text = await promise;
@@ -75,7 +59,7 @@ export function useVisitFlow({ people, onSaved }) {
     } catch (err) {
       if (stale(run)) return null;
       setShowText(true);
-      setMessage({ tone: 'error', text: MIC_ERRORS[err.message] || MIC_ERRORS.unsupported });
+      setMessage({ tone: 'error', text: t(MIC_ERROR_KEY[err.message] || 'sttUnsupported') });
       return null;
     } finally {
       stopRef.current = null;
@@ -122,7 +106,7 @@ export function useVisitFlow({ people, onSaved }) {
     setPhase('thinking');
     let result;
     try {
-      result = await api.parse(text);
+      result = await api.parse(text, lang);
     } catch {
       if (stale(run)) return;
       setPhase('idle');
@@ -159,7 +143,7 @@ export function useVisitFlow({ people, onSaved }) {
     if (!person) {
       setPhase('choose');
       const question = d.candidates.length
-        ? `${d.candidates.slice(0, 2).map((c) => c.name_hi || c.name).join(' या ')}?`
+        ? `${d.candidates.slice(0, 2).map((c) => displayName(c, lang)).join(SAY.or)}?`
         : SAY.whichPerson;
       await say(question, 'warn');
       if (stale(run)) return;
@@ -175,7 +159,7 @@ export function useVisitFlow({ people, onSaved }) {
     const text = await hear('choose', run);
     if (stale(run) || !text) return;
     try {
-      const r = await api.parse(text);
+      const r = await api.parse(text, lang);
       if (stale(run)) return;
       const cands = draftRef.current?.candidates ?? [];
       let id = r.beneficiary?.id;
@@ -207,12 +191,12 @@ export function useVisitFlow({ people, onSaved }) {
     setAskingField(field);
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        await say(attempt === 0 ? question : `${SAY.notHeard} ${ask.question}`, 'warn');
+        await say(attempt === 0 ? question : `${SAY.notHeard} ${ask.question[lang]}`, 'warn');
         if (stale(run)) return null;
         const text = await hear(`field:${field}`, run);
         if (stale(run)) return null;
         if (!text) continue;
-        const r = await api.parse(`${ask.prefix ?? ''}${text}${ask.suffix ?? ''}`);
+        const r = await api.parse(`${ask.prefix ?? ''}${text}${ask.suffix ?? ''}`, lang);
         if (stale(run)) return null;
         if (r.fields[field]) return { ...r.fields[field], confidence: 'high', askedAgain: true };
       }
@@ -229,7 +213,7 @@ export function useVisitFlow({ people, onSaved }) {
     // First ask again for any number we refused to guess
     for (const w of [...d.warnings]) {
       if (!ASK_FIELD[w.field]) continue;
-      const got = await askField(w.field, w.message_hi, run);
+      const got = await askField(w.field, warnText(w), run);
       if (stale(run)) return;
       d = draftRef.current;
       if (got) {
@@ -244,7 +228,7 @@ export function useVisitFlow({ people, onSaved }) {
   async function confirmLoop(run) {
     for (let round = 0; round < 4; round++) {
       const d = draftRef.current;
-      await say(buildReadback(d.fields, d.person));
+      await say(buildReadback(d.fields, d.person, { lang }));
       if (stale(run)) return;
       let answered = false;
       for (let attempt = 0; attempt < 2 && !answered; attempt++) {
@@ -256,7 +240,7 @@ export function useVisitFlow({ people, onSaved }) {
           return;
         }
         let r;
-        try { r = await api.parse(text); } catch { return; }
+        try { r = await api.parse(text, lang); } catch { return; }
         if (stale(run)) return;
         if (r.intent === 'confirm_yes') { await save(run); return; }
         if (r.intent === 'confirm_no') { setEditing(true); await say(SAY.editHint); return; }

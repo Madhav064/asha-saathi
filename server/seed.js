@@ -6,7 +6,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const iso = (d) => d.toISOString().slice(0, 10);
 const daysAgo = (n) => iso(new Date(Date.now() - n * DAY));
 
-export const ASHA = {
+export const DEMO_ASHA = {
   id: 1,
   name: 'Kamla Devi',
   name_hi: 'कमला देवी',
