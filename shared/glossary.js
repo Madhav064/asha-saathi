@@ -79,6 +79,17 @@ export const SYMPTOMS = [
   { id: 'cold', hi: 'सर्दी-जुकाम', en: 'Cold', phrases: ['sardi', 'jukam', 'jukaam', 'nak beh', 'cold'] },
 ];
 
+// Where she was sent ("PHC bheja", "hospital refer kiya", "recommended to a hospital")
+export const REFERRAL_PLACES = [
+  { id: 'phc', hi: 'पीएचसी', en: 'PHC', phrases: ['phc', 'pi ech si', 'pi ec si', 'prathmik swasthya kendra', 'swasthya kendra', 'health centre', 'health center', 'sub centre', 'sub center'] },
+  { id: 'chc', hi: 'सीएचसी', en: 'CHC', phrases: ['chc', 'si ech si', 'samudayik swasthya kendra', 'community health'] },
+  { id: 'hospital', hi: 'अस्पताल', en: 'Hospital', phrases: ['hospital', 'aspatal', 'haspatal', 'asptal', 'zila aspatal', 'jila aspatal', 'district hospital', 'sadar aspatal', 'fru'] },
+];
+export const REFERRAL_VERBS = ['bheja', 'bhej', 'bhejo', 'bhejna', 'bhejiye', 'refer', 'referred', 'recommended', 'recommend', 'advised', 'advise', 'sent', 'send', 'le jane', 'le jao', 'le jaye', 'jane ko', 'jana', 'jaane', 'dikhane', 'dikhaye'];
+
+// "dava di" / "medicine given" with no medicine named
+export const GENERIC_MEDICINE = ['dava di', 'davai di', 'dava diya', 'dawa di', 'goli di', 'medicine given', 'medicines given', 'gave medicine', 'tablet given', 'tablets given', 'medicine diya'];
+
 // Words that say "this is a pregnancy visit"
 export const PREGNANCY_WORDS = [
   'pet se', 'pet me bacha', 'garbh', 'garbhvati', 'garbhavati', 'pregnant', 'pregnancy',
@@ -137,6 +148,9 @@ export const G = {
   vaccines: foldConcepts(VACCINES),
   symptoms: foldConcepts(SYMPTOMS),
   questions: foldConcepts(QUESTION_PATTERNS),
+  referralPlaces: foldConcepts(REFERRAL_PLACES),
+  referralVerbs: REFERRAL_VERBS.map(foldPhrase),
+  genericMedicine: GENERIC_MEDICINE.map(foldPhrase),
   pregnancy: PREGNANCY_WORDS.map(foldPhrase),
   child: CHILD_WORDS.map(foldPhrase),
   month: MONTH_WORDS.map(foldPhrase),
@@ -152,7 +166,8 @@ export const G = {
 };
 
 const BY_ID = new Map(
-  [...MEDICINES, ...VACCINES, ...SYMPTOMS].map((c) => [c.id, c]),
+  [...MEDICINES, ...VACCINES, ...SYMPTOMS, ...REFERRAL_PLACES,
+    { id: 'medicine_general', hi: 'दवा', en: 'Medicine' }].map((c) => [c.id, c]),
 );
 
 export function labelHi(id) {

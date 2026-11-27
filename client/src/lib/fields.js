@@ -5,7 +5,7 @@ import { labelHi, labelEn } from '@shared/glossary.js';
 
 export const FIELD_ORDER = [
   'visit_type', 'pregnancy_month', 'child_age_months', 'bp', 'bp_note', 'weight_kg', 'hb', 'temperature_f',
-  'medicines', 'medicines_not_given', 'vaccines', 'symptoms', 'symptoms_absent',
+  'medicines', 'medicines_not_given', 'vaccines', 'symptoms', 'symptoms_absent', 'referred_to',
 ];
 
 const VISIT_TYPE = {
@@ -34,6 +34,7 @@ export const FIELD_META = {
   vaccines: { hi: 'टीके लगे', en: 'Vaccines', list: true },
   symptoms: { hi: 'लक्षण', en: 'Symptoms', list: true },
   symptoms_absent: { hi: 'नहीं हैं', en: 'Absent', list: true },
+  referred_to: { hi: 'रेफ़र किया', en: 'Referred to', fmt: { hi: (v) => labelHi(v), en: (v) => labelEn(v) } },
 };
 
 export function fieldLabel(key, lang) {

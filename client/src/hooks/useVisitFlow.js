@@ -15,10 +15,11 @@ import { ASK_FIELD } from '../lib/fields.js';
 import { LANGS, displayName } from '../lib/i18n.jsx';
 import { buildReadback } from '@shared/readback.js';
 import { applyCorrection, pickCandidate, VISIT_TYPE_FOR } from '@shared/corrections.js';
+import { guessName } from '@shared/names.js';
 
 const MIC_ERROR_KEY = { mic_denied: 'micDenied', no_mic: 'noMic', network: 'sttNetwork', unsupported: 'sttUnsupported' };
 
-export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
+export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t }) {
   const speechLang = LANGS[lang]?.speech || 'hi-IN';
   const SAY = new Proxy({}, { get: (_o, k) => t(`say${k[0].toUpperCase()}${k.slice(1)}`) });
   const [phase, setPhase] = useState('idle');
@@ -29,6 +30,7 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
   const [askingField, setAskingField] = useState(null);
   const [editing, setEditing] = useState(false);
   const [showText, setShowText] = useState(!speechSupport.stt);
+  const [adding, setAdding] = useState(false); // "add new family" form open in the picker
 
   const runRef = useRef(0);
   const stopRef = useRef(null);
@@ -147,14 +149,17 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
       fields: result.fields,
       warnings: result.warnings.filter((w) => w.field !== 'beneficiary'),
       clientId: newClientId(),
+      // name of someone not on the list yet, to pre-fill "add new family"
+      newName: person ? '' : guessName(text),
     };
     setDraft(d);
 
     if (!person) {
       setPhase('choose');
+      setAdding(false);
       const question = d.candidates.length
         ? `${d.candidates.slice(0, 2).map((c) => displayName(c, lang)).join(SAY.or)}?`
-        : SAY.whichPerson;
+        : d.newName ? t('sayNotInList', d.newName) : SAY.whichPerson;
       await say(question, 'warn');
       if (stale(run)) return;
       await chooseByVoice(run);
@@ -172,6 +177,10 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
       const r = await api.parse(text, lang);
       if (stale(run)) return;
       const cands = draftRef.current?.candidates ?? [];
+      if (!cands.length && !r.beneficiary && (r.intent === 'confirm_yes' || /(jod|jor|add|naya|nayi|new)/i.test(r.normalized))) {
+        setAdding(true);
+        return;
+      }
       let id = r.beneficiary?.id;
       if (!id && r.candidates.length && cands.length) {
         const overlap = r.candidates.filter((c) => cands.some((x) => x.id === c.id));
@@ -186,6 +195,7 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
   async function choosePerson(person, run = newRun()) {
     if (!person) return;
     stopListening();
+    setAdding(false);
     const d = { ...draftRef.current, person, personConfidence: 'high', candidates: [] };
     // The visit type follows the person she picked
     d.fields = { ...d.fields, visit_type: { value: VISIT_TYPE_FOR[person.type] || 'other', confidence: 'high' } };
@@ -337,10 +347,26 @@ export function useVisitFlow({ people, onSaved, lang = 'hi', t }) {
     setListeningFor(null);
     setAskingField(null);
     setMessage(null);
+    setAdding(false);
+  }
+
+  /** Create the person from the "add new family" form, then continue this visit with her. */
+  async function addPerson(profile) {
+    const run = newRun();
+    stopListening();
+    stopSpeaking();
+    const created = await api.createBeneficiary(profile); // throws -> form shows the error
+    if (stale(run)) return;
+    onPeopleChanged?.();
+    setMessage({ tone: 'ok', text: t('added', displayName(created, lang)) });
+    await choosePerson(created, run);
   }
 
   return {
-    phase, transcript, draft, message, listeningFor, askingField, editing, showText,
+    phase, transcript, draft, message, listeningFor, askingField, editing, showText, adding,
+    startAdd: () => { newRun(); stopListening(); stopSpeaking(); setListeningFor(null); setAdding(true); },
+    cancelAdd: () => setAdding(false),
+    addPerson,
     setEditing: (on) => {
       if (on) { newRun(); stopListening(); stopSpeaking(); setListeningFor(null); setPhase((p) => (p === 'asking' ? 'confirm' : p)); }
       setEditing(on);

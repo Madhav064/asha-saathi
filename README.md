@@ -63,6 +63,7 @@ Tap the mic and say (Hindi, Hinglish or English numbers all work):
 | "Golu ko penta aur polio ki dava di" | Child vaccination visit |
 | "Sunita Yadav ka BP 140 tha" | Only half a BP: it asks again for just the BP |
 | "Pooja Kumari BP 400 by 90" | Impossible value: refused, asked again. Never guessed |
+| "Seema Rani, BP 120 by 60, severe headache, medicine given, recommended to a hospital" | Seema Rani is not on the list, so it offers **Add "Seema Rani" as a new family** (name pre-filled), then continues the same visit with BP, headache, medicine and the hospital referral |
 | During read-back: "haan" | Saves |
 | During read-back: "nahi, BP 130 by 80" | Corrects just that field and reads back again |
 
@@ -129,6 +130,7 @@ All household and visit endpoints are scoped to the ASHA in the `X-Asha-Id` head
 | GET / PATCH | `/api/ashas/:id` | Read a profile / change its language |
 | GET | `/api/status` | ASHA profile and which engines are active / "key not set" |
 | GET | `/api/beneficiaries` | Households with pregnancy month / child age |
+| POST | `/api/beneficiaries` | Add a family member: `{ name, type, relation_name?, pregnancy_month?, age_months?, age? }` |
 | GET | `/api/beneficiaries/:id` | One record with visit history |
 | POST | `/api/parse` | `{ text, lang }` → structured fields + read-back in Hindi or English |
 | POST | `/api/visits` | Save a confirmed visit (validated, idempotent by `client_id`) |

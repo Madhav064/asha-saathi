@@ -199,6 +199,48 @@ export function listBeneficiaries(ashaId) {
   return rows.map(hydrate);
 }
 
+const TYPES = new Set(['pregnant', 'child', 'other']);
+const RELATION_FOR = { pregnant: 'husband', child: 'mother', other: null };
+const isDev = (s) => /[ऀ-ॿ]/.test(s || '');
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Validate a new family member. Returns { value } or { errors }. */
+export function validateBeneficiary(input) {
+  const errors = {};
+  const clean = (s, max = 60) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const num = (x) => (x === '' || x === null || x === undefined ? null : Number(x));
+  const v = {
+    name: clean(input.name),
+    type: TYPES.has(input.type) ? input.type : null,
+    relation_name: clean(input.relation_name) || null,
+    pregnancy_month: num(input.pregnancy_month),
+    age_months: num(input.age_months),
+    age: num(input.age),
+  };
+  if (v.name.length < 2) errors.name = 'required';
+  if (!v.type) errors.type = 'required';
+  if (v.pregnancy_month !== null && !(v.pregnancy_month >= 1 && v.pregnancy_month <= 10)) errors.pregnancy_month = 'invalid';
+  if (v.age_months !== null && !(v.age_months >= 0 && v.age_months <= 60)) errors.age_months = 'invalid';
+  if (v.age !== null && !(v.age >= 0 && v.age <= 120)) errors.age = 'invalid';
+  return Object.keys(errors).length ? { errors } : { value: v };
+}
+
+/** Add a new person to this ASHA's list (e.g. a name heard in a visit that wasn't on it). */
+export function createBeneficiary(ashaId, v) {
+  // Month/age said today -> store dates so they stay correct as time passes
+  const lmp = v.type === 'pregnant' && v.pregnancy_month
+    ? new Date(Date.now() - ((v.pregnancy_month - 1) * 30.4 + 15) * DAY_MS).toISOString().slice(0, 10) : null;
+  const dob = v.type === 'child' && v.age_months !== null
+    ? new Date(Date.now() - (v.age_months * 30.4 + 15) * DAY_MS).toISOString().slice(0, 10) : null;
+  const info = db.prepare(`
+    INSERT INTO beneficiaries (asha_id, name, name_hi, type, age, relation, relation_name, relation_name_hi, lmp, dob)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(ashaId, v.name, isDev(v.name) ? v.name : null, v.type, v.type === 'other' ? v.age : null,
+      v.relation_name ? RELATION_FOR[v.type] : null, v.relation_name,
+      isDev(v.relation_name) ? v.relation_name : null, lmp, dob);
+  return getBeneficiary(ashaId, Number(info.lastInsertRowid));
+}
+
 export function getBeneficiary(ashaId, id) {
   const b = hydrate(db.prepare('SELECT * FROM beneficiaries WHERE id = ? AND asha_id = ?').get(id, ashaId));
   if (!b) return null;

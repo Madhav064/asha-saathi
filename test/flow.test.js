@@ -73,3 +73,30 @@ test('vaccines get the next dose number', () => {
   assert.equal(nextDose('pcv', ['pcv1', 'pcv2']), 'pcvb');
   assert.equal(nextDose('bcg', []), 'bcg');
 });
+
+// ---- someone who is not on the list yet --------------------------------------
+
+import { guessName } from '../shared/names.js';
+
+test('guess the new person\'s name from the note', () => {
+  assert.equal(guessName('Seema Rani, BP 120 by 60, high cholestrol and severe headaches'), 'Seema Rani');
+  assert.equal(guessName('seema rani ko iron ki goli di'), 'Seema Rani');
+  assert.equal(guessName('सीमा रानी का बीपी 120 बटा 60'), 'सीमा रानी');
+  assert.equal(guessName('Rekha Kumari 6 month pregnant'), 'Rekha Kumari');
+  assert.equal(guessName('BP 120 by 80, iron di'), '');
+});
+
+test('the unknown-person note still gives all its fields', () => {
+  const r = parse('Seema Rani, BP 120 by 60, high cholestrol and severe headaches. Medicine given and recommended to a hospital');
+  assert.equal(r.beneficiary, null);
+  assert.deepEqual(r.fields.bp.value, { systolic: 120, diastolic: 60 });
+  assert.deepEqual(r.fields.symptoms.value, ['headache']);
+  assert.deepEqual(r.fields.medicines.value, ['medicine_general']);
+  assert.equal(r.fields.referred_to.value, 'hospital');
+});
+
+test('referrals in Hindi and Hinglish', () => {
+  assert.equal(parse('Meena Devi ko PHC bheja').fields.referred_to.value, 'phc');
+  assert.equal(parse('सीमा रानी को अस्पताल भेजा').fields.referred_to.value, 'hospital');
+  assert.equal(parse('Meena Devi hospital mein hai').fields.referred_to, undefined); // a place alone is not a referral
+});

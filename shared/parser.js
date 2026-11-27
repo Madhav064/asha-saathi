@@ -440,7 +440,13 @@ export function parseUtterance(raw, ctx = {}) {
     }
   }
 
+  // "dava di" / "medicine given" without naming it: still record that medicine was given
+  if (!meds.present.length && anyPhrase(tokens, G.genericMedicine)) meds.present.push('medicine_general');
   if (meds.present.length) result.fields.medicines = field(meds.present, 'high');
+
+  // Referral: a place (PHC / CHC / hospital) together with "bheja / refer / recommended"
+  const place = findConcepts(tokens, G.referralPlaces).present[0];
+  if (place && anyPhrase(tokens, G.referralVerbs)) result.fields.referred_to = field(place, 'high');
   if (meds.absent.length) result.fields.medicines_not_given = field(meds.absent, 'medium');
   if (vax.present.length) result.fields.vaccines = field(vax.present, 'high');
   // "bukhar 101" is a temperature reading; still a symptom, so keep both

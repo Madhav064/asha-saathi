@@ -28,6 +28,7 @@ export const api = {
   beneficiaries: () => request('/beneficiaries'),
   beneficiary: (id) => request(`/beneficiaries/${id}`),
   recentVisits: (limit = 10) => request(`/visits?limit=${limit}`),
+  createBeneficiary: (person) => request('/beneficiaries', { method: 'POST', body: person }),
   parse: (text, lang = 'hi') => request('/parse', { method: 'POST', body: { text, lang } }),
   createAsha: (profile) => request('/ashas', { method: 'POST', body: profile }),
   getAsha: (id) => request(`/ashas/${id}`),

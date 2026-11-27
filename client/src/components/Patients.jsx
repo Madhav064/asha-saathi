@@ -5,16 +5,38 @@ import { api } from '../lib/api.js';
 import { TYPE_BADGE, personSubtitle } from '../lib/fields.js';
 import { useLang, displayName, altName, LANGS } from '../lib/i18n.jsx';
 import { matchesQuery } from './PersonPicker.jsx';
+import AddPerson from './AddPerson.jsx';
 import { buildReadback } from '@shared/readback.js';
 
-export function PatientsList({ people, onOpen }) {
+export function PatientsList({ people, onOpen, onAdded }) {
   const { lang, t } = useLang();
   const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
   const shown = useMemo(() => people.filter((p) => matchesQuery(p, q)), [people, q]);
 
   return (
     <section className="px-4 py-4">
-      <h2 className="text-xl font-bold mb-3">{t('myFamilies')} <span className="text-stone-500 text-base font-normal">({people.length})</span></h2>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="text-xl font-bold">{t('myFamilies')} <span className="text-stone-500 text-base font-normal">({people.length})</span></h2>
+        {!adding && (
+          <button type="button" onClick={() => setAdding(true)} className="h-11 px-3 rounded-xl bg-brand-700 text-white text-[15px] font-semibold">
+            {t('addNew')}
+          </button>
+        )}
+      </div>
+      {adding && (
+        <div className="mb-4 rounded-2xl bg-white border border-brand-200 shadow-sm">
+          <h3 className="px-4 pt-4 text-lg font-bold text-brand-800">{t('addTitle')}</h3>
+          <AddPerson
+            onCancel={() => setAdding(false)}
+            onSave={async (profile) => {
+              const created = await api.createBeneficiary(profile);
+              setAdding(false);
+              await onAdded?.(created);
+            }}
+          />
+        </div>
+      )}
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchName')}
         className="w-full h-12 mb-3 rounded-xl border-2 border-stone-200 bg-white px-3 text-lg focus:border-brand-500 outline-none" />
       <ul className="grid gap-2">

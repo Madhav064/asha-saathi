@@ -27,6 +27,7 @@ const T = {
     notGiven: (l) => `${l} नहीं दी`,
     vaccines: (l) => `${l} लगाया`,
     absent: (l) => `${l} नहीं`,
+    referred: (p) => `${p} रेफ़र किया`,
     end: '।',
     ask: '। सही है?',
     nothing: 'कुछ समझ नहीं आया। फिर से बोलिए।',
@@ -45,6 +46,7 @@ const T = {
     notGiven: (l) => `${l} not given`,
     vaccines: (l) => `${l} vaccine given`,
     absent: (l) => `no ${l.toLowerCase()}`,
+    referred: (p) => `referred to ${p}`,
     end: '.',
     ask: '. Is that right?',
     nothing: "Sorry, I didn't understand. Please say it again.",
@@ -86,6 +88,9 @@ export function buildReadback(fields, person, { question = true, lang = 'hi' } =
   if (sym?.length) parts.push(list(sym));
   const absent = v('symptoms_absent');
   if (absent?.length) parts.push(t.absent(list(absent)));
+
+  const ref = v('referred_to');
+  if (ref) parts.push(t.referred(t.label(ref)));
 
   if (!parts.length) return question ? t.nothing : '';
   return parts.join(', ') + (question ? t.ask : t.end);

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   seedIfEmpty, resetDemo, getAsha, validateAsha, createAsha, setAshaLanguage,
-  listBeneficiaries, getBeneficiary, recentVisits, saveVisit,
+  listBeneficiaries, getBeneficiary, recentVisits, saveVisit, validateBeneficiary, createBeneficiary,
 } from './db.js';
 import { engineStatus } from './engines.js';
 import { parseUtterance } from '../shared/parser.js';
@@ -65,6 +65,13 @@ api.get('/status', withAsha, (req, res) => {
 
 api.get('/beneficiaries', withAsha, (req, res) => {
   res.json(listBeneficiaries(req.asha.id));
+});
+
+// Add a family member who is not on the list yet
+api.post('/beneficiaries', withAsha, (req, res) => {
+  const { value, errors } = validateBeneficiary(req.body ?? {});
+  if (errors) return res.status(422).json({ error: 'invalid_fields', fields: errors });
+  res.status(201).json(createBeneficiary(req.asha.id, value));
 });
 
 api.get('/beneficiaries/:id', withAsha, (req, res) => {

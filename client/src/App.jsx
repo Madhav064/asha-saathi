@@ -120,6 +120,7 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
     lang,
     t,
     onSaved: () => { refresh(); setRefreshKey((k) => k + 1); },
+    onPeopleChanged: refresh,
   });
 
   const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
@@ -205,7 +206,13 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
           </>
         )}
 
-        {view.name === 'patients' && <PatientsList people={people} onOpen={(id) => setView({ name: 'patient', id })} />}
+        {view.name === 'patients' && (
+          <PatientsList
+            people={people}
+            onOpen={(id) => setView({ name: 'patient', id })}
+            onAdded={async (p) => { await refresh(); setView({ name: 'patient', id: p.id }); }}
+          />
+        )}
         {view.name === 'patient' && (
           <PatientDetail id={view.id} refreshKey={refreshKey} onBack={() => setView({ name: 'patients' })} />
         )}

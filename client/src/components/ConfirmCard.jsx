@@ -42,6 +42,11 @@ export default function ConfirmCard({ flow }) {
         {!keys.length && <li className="px-4 py-3 text-stone-500">{t('nothingFound')}</li>}
       </ul>
 
+      {/* The full note is saved with the visit, including anything not turned into a field */}
+      {draft.raw && (
+        <p className="mx-4 mt-3 text-[13px] text-stone-500 italic line-clamp-3">{t('heardLine')}: “{draft.raw}”</p>
+      )}
+
       {listeningFor === 'confirm' && (
         <p className="mx-4 mt-3 rounded-lg bg-brand-50 text-brand-800 text-sm px-3 py-2 flex items-center gap-2">
           <span className="eq text-brand-600 scale-75" aria-hidden="true"><span /><span /><span /><span /></span>
