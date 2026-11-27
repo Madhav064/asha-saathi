@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: asha-saathi:latest
+    ports:
+      - "3000:3000"
+    # All keys are optional. With no .env file the app still starts and
+    # shows "key not set" for the optional AI engines.
+    environment:
+      PORT: 3000
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      WISPR_API_KEY: ${WISPR_API_KEY:-}
+    volumes:
+      - asha-data:/data
+    restart: unless-stopped
+
+volumes:
+  asha-data:
