@@ -1,8 +1,9 @@
 // Shown when the name was unclear or matched more than one person.
 
 import { useMemo, useState } from 'react';
-import { TYPE_BADGE, personSubtitle } from '../lib/fields.js';
-import { useLang, displayName, altName } from '../lib/i18n.jsx';
+import { useLang } from '../lib/i18n.jsx';
+import PersonRow from './PersonRow.jsx';
+import { MicIcon, PlusIcon, SearchIcon } from './Icons.jsx';
 import AddPerson from './AddPerson.jsx';
 
 export function matchesQuery(p, query) {
@@ -22,10 +23,10 @@ export default function PersonPicker({ flow, people }) {
 
   if (flow.adding) {
     return (
-      <section className="sheet mx-4 mb-4 rounded-2xl bg-white shadow-lg border border-brand-200 overflow-hidden">
-        <div className="px-4 py-3 bg-brand-50 border-b border-brand-100">
-          <h2 className="text-lg font-bold text-brand-800">{t('addTitle')}</h2>
-          {draft?.raw && <p className="text-sm text-brand-800/80 line-clamp-2">{t('heard')}: “{draft.raw}”</p>}
+      <section className="sheet mx-4 mb-4 rounded-2xl bg-white ring-1 ring-stone-200/80 shadow-sm overflow-hidden">
+        <div className="px-4 pt-4">
+          <h2 className="text-[19px] font-semibold text-ink">{t('addTitle')}</h2>
+          {draft?.raw && <p className="mt-0.5 text-[13px] text-stone-400 italic line-clamp-2">{t('heard')}: “{draft.raw}”</p>}
         </div>
         <AddPerson
           initialName={draft?.newName || ''}
@@ -39,59 +40,58 @@ export default function PersonPicker({ flow, people }) {
   }
 
   return (
-    <section className="sheet mx-4 mb-4 rounded-2xl bg-white shadow-lg border border-amber-200 overflow-hidden">
-      <div className="px-4 py-3 bg-amber-50 border-b border-amber-100">
-        <h2 className="text-lg font-bold text-amber-900">{candidates.length ? t('pickWhich') : t('pickNotFound')}</h2>
-        {draft?.raw && <p className="text-sm text-amber-800 truncate">{t('heard')}: “{draft.raw}”</p>}
-        {listeningFor === 'choose' && <p className="text-sm text-brand-700 mt-1">{t('pickHint')}</p>}
+    <section className="sheet mx-4 mb-4 rounded-2xl bg-white ring-1 ring-stone-200/80 shadow-sm overflow-hidden">
+      <div className="px-4 pt-4 pb-3">
+        <h2 className="text-[19px] font-semibold text-ink leading-snug">{candidates.length ? t('pickWhich') : t('pickNotFound')}</h2>
+        {draft?.raw && <p className="mt-0.5 text-[13px] text-stone-400 italic truncate">{t('heard')}: “{draft.raw}”</p>}
+        {listeningFor === 'choose' && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-50 text-brand-800 text-[13px] px-3 py-1">
+            <MicIcon size={14} />{t('pickHint')}
+          </p>
+        )}
       </div>
+
       {!candidates.length && (
-        <div className="px-4 pt-3">
+        <div className="px-4 pb-3">
           <button
             type="button"
             onClick={flow.startAdd}
-            className="w-full min-h-14 rounded-xl bg-brand-700 hover:bg-brand-600 text-white text-lg font-bold px-4 py-3 shadow"
+            className="w-full min-h-13 rounded-xl bg-brand-700 hover:bg-brand-600 text-white text-[16px] font-semibold px-4 py-3 inline-flex items-center justify-center gap-2 transition-colors"
           >
+            <PlusIcon size={20} />
             {draft?.newName ? t('addNewNamed', draft.newName) : t('addNew')}
           </button>
-          <p className="mt-2 text-center text-sm text-stone-500">{t('orPickBelow')}</p>
+          <div className="mt-3 flex items-center gap-3 text-[12px] text-stone-400">
+            <span className="h-px flex-1 bg-stone-200" />{t('orPickBelow')}<span className="h-px flex-1 bg-stone-200" />
+          </div>
+          <label className="mt-3 flex items-center gap-2 h-11 rounded-xl ring-1 ring-stone-200 px-3 focus-within:ring-2 focus-within:ring-brand-500">
+            <SearchIcon size={18} className="text-stone-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('searchName')}
+              className="flex-1 min-w-0 bg-transparent text-[16px] outline-none"
+            />
+          </label>
         </div>
       )}
-      {!candidates.length && (
-        <div className="px-4 pt-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('searchName')}
-            className="w-full h-11 rounded-lg border-2 border-stone-200 px-3 text-lg focus:border-brand-500 outline-none"
-          />
-        </div>
-      )}
-      <ul className="p-3 grid gap-2 max-h-80 overflow-y-auto">
+
+      <ul className="border-t border-stone-100 divide-y divide-stone-100 max-h-80 overflow-y-auto">
         {list.map((p) => (
-          <li key={p.id}>
-            <button
-              type="button"
-              onClick={() => flow.choosePerson(p)}
-              className="w-full text-left rounded-xl border-2 border-stone-200 hover:border-brand-500 active:bg-brand-50 px-4 py-3 flex items-center justify-between gap-3"
-            >
-              <span className="min-w-0">
-                <span className="block text-lg font-bold text-ink">{displayName(p, lang)} <span className="text-sm font-normal text-stone-500">{altName(p, lang)}</span></span>
-                <span className="block text-sm text-stone-600">{personSubtitle(p, lang)}</span>
-              </span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${TYPE_BADGE[p.type].cls}`}>{TYPE_BADGE[p.type][lang]}</span>
-            </button>
-          </li>
+          <li key={p.id}><PersonRow person={p} onClick={() => flow.choosePerson(p)} /></li>
         ))}
       </ul>
-      <div className="px-4 pb-4 grid gap-2">
+
+      <div className="p-4 grid gap-2 border-t border-stone-100">
         {candidates.length > 0 && (
-          <button type="button" onClick={flow.startAdd} className="w-full h-12 rounded-xl border-2 border-brand-200 text-brand-800 text-[16px] font-semibold">
-            {t('addNew')}
+          <button type="button" onClick={flow.startAdd}
+            className="h-12 rounded-xl ring-1 ring-brand-200 text-brand-800 text-[15px] font-medium inline-flex items-center justify-center gap-2 hover:bg-brand-50 transition-colors">
+            <PlusIcon size={18} />{t('addNew')}
           </button>
         )}
-        <button type="button" onClick={flow.cancel} className="w-full h-12 rounded-xl border-2 border-stone-200 text-stone-600 text-lg">
+        <button type="button" onClick={flow.cancel}
+          className="h-12 rounded-xl ring-1 ring-stone-200 text-stone-500 text-[15px] hover:bg-stone-50 transition-colors">
           {t('cancel')}
         </button>
       </div>

@@ -18,6 +18,8 @@ html, body, #root {
 }
 
 body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   background: var(--color-paper);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
@@ -29,14 +31,14 @@ body {
   0% { transform: scale(0.9); opacity: 0.55; }
   100% { transform: scale(1.65); opacity: 0; }
 }
-.ring {
+.pulse-ring {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
   background: var(--color-brand-500);
   animation: ring 1.6s ease-out infinite;
 }
-.ring.delay { animation-delay: 0.8s; }
+.pulse-ring.delay { animation-delay: 0.8s; }
 
 @keyframes bar {
   0%, 100% { transform: scaleY(0.35); }
@@ -63,5 +65,5 @@ body {
 .sheet { animation: slide-up 0.22s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ring, .eq span, .sheet { animation: none; }
+  .pulse-ring, .eq span, .sheet { animation: none; }
 }

@@ -3,7 +3,10 @@ import { api, setAshaId } from './lib/api.js';
 import { setMuted, speechSupport } from './lib/speech.js';
 import { LangContext, makeT } from './lib/i18n.jsx';
 import { useVisitFlow } from './hooks/useVisitFlow.js';
-import Header from './components/Header.jsx';
+import Header, { engineLines } from './components/Header.jsx';
+import Banner from './components/Banner.jsx';
+import Avatar from './components/Avatar.jsx';
+import { MicIcon, UsersIcon, ChevronRight } from './components/Icons.jsx';
 import VoicePanel from './components/VoicePanel.jsx';
 import ConfirmCard from './components/ConfirmCard.jsx';
 import PersonPicker from './components/PersonPicker.jsx';
@@ -80,13 +83,6 @@ export default function App() {
   return <LangContext.Provider value={ctx}>{screen}</LangContext.Provider>;
 }
 
-const TONE = {
-  info: 'bg-brand-50 text-brand-800 border-brand-100',
-  warn: 'bg-amber-50 text-amber-900 border-amber-200',
-  error: 'bg-red-50 text-red-800 border-red-200',
-  ok: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-};
-
 function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
   const { lang, t, setLang } = useLangCtx();
   const [status, setStatus] = useState(null);
@@ -138,7 +134,7 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
   const inFlow = ['choose', 'asking', 'confirm', 'saving', 'saved'].includes(flow.phase) && flow.draft;
 
   return (
-    <div className="min-h-full flex flex-col max-w-md mx-auto bg-paper shadow-sm">
+    <div className="min-h-full flex flex-col max-w-md mx-auto bg-paper">
       <Header
         asha={status?.asha}
         status={status}
@@ -149,31 +145,28 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
         onResetDemo={resetDemo}
       />
 
-      {!speechSupport.secure && (
-        <p className="m-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('secureWarn')}</p>
-      )}
-      {loadError && (
-        <p className="m-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          {t('serverDown')} <button className="underline" onClick={refresh}>{t('retry')}</button>
-        </p>
-      )}
-      {notice && view.name === 'home' && !inFlow && (
-        <p className="mx-4 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[15px] text-emerald-800 flex justify-between gap-3">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="✕" className="text-emerald-700">✕</button>
-        </p>
-      )}
+      <div className="px-4 pt-3 grid gap-2 empty:hidden">
+        {!speechSupport.secure && <Banner tone="warn">{t('secureWarn')}</Banner>}
+        {loadError && (
+          <Banner tone="error">
+            {t('serverDown')} <button className="underline font-medium" onClick={refresh}>{t('retry')}</button>
+          </Banner>
+        )}
+        {notice && view.name === 'home' && !inFlow && (
+          <Banner tone="ok" onClose={() => setNotice(null)} closeLabel={t('cancel')}>{notice}</Banner>
+        )}
+      </div>
 
-      <main className="flex-1 pb-24">
+      <main className="flex-1 pb-28">
         {view.name === 'home' && (
           <>
             {!inFlow && <VoicePanel flow={flow} disabled={!people.length} />}
             {inFlow && <div className="h-3" />}
 
             {flow.message && (
-              <p role="status" className={`mx-4 mb-3 rounded-xl border px-4 py-3 text-[16px] ${TONE[flow.message.tone]}`}>
-                {flow.message.text}
-              </p>
+              <div className="px-4 mb-3">
+                <Banner tone={flow.message.tone}>{flow.message.text}</Banner>
+              </div>
             )}
 
             {flow.phase === 'choose' && <PersonPicker flow={flow} people={people} />}
@@ -182,25 +175,38 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
             {!inFlow && <TextFallback flow={flow} open={flow.showText} onOpen={() => flow.setShowText(true)} />}
 
             {!inFlow && (
-              <section className="px-4 pt-2">
-                <h2 className="text-lg font-bold mb-2">{t('todayVisits')}</h2>
-                {!recent.length && <p className="text-stone-500 text-[15px]">{t('noVisits')}</p>}
-                <ul className="grid gap-2">
-                  {recent.map((v) => (
-                    <li key={v.id}>
-                      <button type="button" onClick={() => setView({ name: 'patient', id: v.beneficiary_id })}
-                        className="w-full text-left rounded-xl bg-white border border-stone-200 px-4 py-3 active:bg-stone-50">
-                        <div className="flex justify-between text-xs text-stone-500">
-                          <span className="font-semibold text-stone-800 text-[15px]">{displayName(v, lang)}</span>
-                          <span>{formatDate(v.visited_at, lang)}</span>
-                        </div>
-                        <p className="text-[15px] text-stone-700 mt-0.5 line-clamp-2">
-                          {buildReadback(v.fields, null, { question: false, lang }) || '—'}
-                        </p>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              <section className="px-4 pt-6">
+                <div className="flex items-baseline justify-between mb-2">
+                  <h2 className="text-[13px] font-semibold uppercase tracking-wider text-stone-500">{t('todayVisits')}</h2>
+                  {recent.length > 0 && <span className="text-[13px] text-stone-400">{recent.length}</span>}
+                </div>
+                {!recent.length ? (
+                  <p className="rounded-2xl border border-dashed border-stone-300 px-4 py-6 text-center text-[15px] text-stone-500">{t('noVisits')}</p>
+                ) : (
+                  <ul className="rounded-2xl bg-white ring-1 ring-stone-200/80 divide-y divide-stone-100 overflow-hidden">
+                    {recent.map((v) => (
+                      <li key={v.id}>
+                        <button type="button" onClick={() => setView({ name: 'patient', id: v.beneficiary_id })}
+                          className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors">
+                          <Avatar name={displayName(v, lang)} type={v.type} size={36} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="font-semibold text-ink truncate">{displayName(v, lang)}</span>
+                              <span className="text-[12px] text-stone-400 shrink-0">{formatDate(v.visited_at, lang)}</span>
+                            </span>
+                            <span className="block text-[14px] text-stone-600 line-clamp-2 leading-snug">
+                              {buildReadback(v.fields, null, { question: false, lang }) || '—'}
+                            </span>
+                          </span>
+                          <ChevronRight size={18} className="text-stone-300 shrink-0" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {status && (
+                  <p className="mt-6 text-center text-[12px] text-stone-400">{engineLines(status, t).join(' · ')}</p>
+                )}
               </section>
             )}
           </>
@@ -218,9 +224,9 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 max-w-md mx-auto bg-white border-t border-stone-200 grid grid-cols-2 pb-[env(safe-area-inset-bottom)]" aria-label="Main">
-        <NavButton active={view.name === 'home'} onClick={() => setView({ name: 'home' })} icon="🎙" label={t('navVisit')} />
-        <NavButton active={view.name !== 'home'} onClick={() => { flow.cancel(); setView({ name: 'patients' }); }} icon="👪" label={t('navFamilies')} />
+      <nav className="fixed bottom-0 inset-x-0 max-w-md mx-auto bg-white/95 backdrop-blur border-t border-stone-200 grid grid-cols-2 px-6 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.5rem)]" aria-label="Main">
+        <NavButton active={view.name === 'home'} onClick={() => setView({ name: 'home' })} icon={<MicIcon size={22} />} label={t('navVisit')} />
+        <NavButton active={view.name !== 'home'} onClick={() => { flow.cancel(); setView({ name: 'patients' }); }} icon={<UsersIcon size={22} />} label={t('navFamilies')} />
       </nav>
     </div>
   );
@@ -229,8 +235,8 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
 function NavButton({ active, onClick, icon, label }) {
   return (
     <button type="button" onClick={onClick} aria-current={active ? 'page' : undefined}
-      className={`h-16 flex flex-col items-center justify-center text-[15px] font-semibold ${active ? 'text-brand-700' : 'text-stone-500'}`}>
-      <span className="text-xl leading-none" aria-hidden="true">{icon}</span>
+      className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[13px] font-semibold transition-colors ${active ? 'text-brand-700' : 'text-stone-400 hover:text-stone-600'}`}>
+      <span className={`grid place-items-center h-8 w-14 rounded-full transition-colors ${active ? 'bg-brand-50' : ''}`}>{icon}</span>
       {label}
     </button>
   );

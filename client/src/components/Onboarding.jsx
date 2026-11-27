@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { listen, speak, speechSupport, stopSpeaking } from '../lib/speech.js';
 import { LANGS, useLang } from '../lib/i18n.jsx';
+import { ChevronLeft, ChevronRight, MicIcon } from './Icons.jsx';
 
 // ---------------------------------------------------------------------------
 // Language
@@ -18,32 +19,38 @@ export function LanguageScreen({ onPick }) {
   };
 
   return (
-    <div className="min-h-full flex flex-col items-center justify-center px-6 py-10 max-w-md mx-auto text-center">
-      <img src="/icon.svg" alt="" className="w-20 h-20 rounded-2xl shadow-lg" />
-      <h1 className="mt-4 text-3xl font-bold text-brand-800">आशा साथी</h1>
-      <p className="text-stone-500 text-lg">ASHA Saathi</p>
-
-      <h2 className="mt-10 text-2xl font-bold">अपनी भाषा चुनें</h2>
-      <p className="text-stone-600 text-lg">Choose your language</p>
-
-      <div className="mt-6 w-full grid gap-4">
-        <LangButton onClick={() => pick('hi')} big="हिन्दी" small="Hindi" />
-        <LangButton onClick={() => pick('en')} big="English" small="अंग्रेज़ी" />
+    <div className="min-h-full flex flex-col justify-center px-6 py-12 max-w-md mx-auto">
+      <div className="text-center">
+        <img src="/icon.svg" alt="" className="mx-auto w-16 h-16 rounded-2xl shadow-[0_10px_30px_-10px_rgba(11,93,91,0.6)]" />
+        <h1 className="mt-5 text-[30px] font-semibold text-brand-800 leading-tight">आशा साथी</h1>
+        <p className="text-stone-400 text-[15px]">ASHA Saathi</p>
       </div>
-      <p className="mt-6 text-sm text-stone-500">बाद में भी बदल सकती हैं · You can change this later</p>
+
+      <h2 className="mt-12 text-[20px] font-semibold text-ink">अपनी भाषा चुनें</h2>
+      <p className="text-stone-500 text-[15px]">Choose your language</p>
+
+      <div className="mt-4 rounded-2xl bg-white ring-1 ring-stone-200/80 divide-y divide-stone-100 overflow-hidden">
+        <LangButton onClick={() => pick('hi')} glyph="अ" big="हिन्दी" small="Hindi" />
+        <LangButton onClick={() => pick('en')} glyph="A" big="English" small="अंग्रेज़ी" />
+      </div>
+      <p className="mt-4 text-center text-[13px] text-stone-400">बाद में भी बदल सकती हैं · You can change this later</p>
     </div>
   );
 }
 
-function LangButton({ onClick, big, small }) {
+function LangButton({ onClick, glyph, big, small }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="w-full h-24 rounded-2xl bg-white border-2 border-stone-200 hover:border-brand-500 active:bg-brand-50 shadow-sm flex flex-col items-center justify-center focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400"
+      className="w-full flex items-center gap-4 px-4 py-4 text-left hover:bg-stone-50 active:bg-brand-50 transition-colors focus:outline-none focus-visible:bg-brand-50"
     >
-      <span className="text-3xl font-bold text-ink">{big}</span>
-      <span className="text-stone-500">{small}</span>
+      <span className="w-12 h-12 rounded-xl bg-brand-50 text-brand-700 grid place-items-center text-[22px] font-semibold" aria-hidden="true">{glyph}</span>
+      <span className="flex-1">
+        <span className="block text-[20px] font-semibold text-ink leading-tight">{big}</span>
+        <span className="block text-[14px] text-stone-500">{small}</span>
+      </span>
+      <ChevronRight size={20} className="text-stone-300" />
     </button>
   );
 }
@@ -149,14 +156,11 @@ export function SignupScreen({ onDone, onBack }) {
 
   return (
     <div className="min-h-full max-w-md mx-auto px-5 py-6">
-      <button type="button" onClick={onBack} className="text-brand-700 text-[15px] py-1">{t('back')}</button>
-      <div className="mt-2 flex items-center gap-3">
-        <img src="/icon.svg" alt="" className="w-12 h-12 rounded-xl shadow" />
-        <div>
-          <h1 className="text-2xl font-bold text-brand-800">{t('signupTitle')}</h1>
-          <p className="text-stone-600 text-[15px] leading-snug">{t('signupSub')}</p>
-        </div>
-      </div>
+      <button type="button" onClick={onBack} className="-ml-1 inline-flex items-center gap-1 text-brand-700 text-[15px] py-1">
+        <ChevronLeft size={18} />{t('back')}
+      </button>
+      <h1 className="mt-4 text-[26px] font-semibold text-ink leading-tight">{t('signupTitle')}</h1>
+      <p className="mt-1 text-stone-500 text-[15px] leading-snug">{t('signupSub')}</p>
 
       <form onSubmit={submit} noValidate className="mt-6 grid gap-4">
         <Field id="name" label={t('name')} placeholder={t('namePh')} autoComplete="name" required {...fieldProps('name')} />
@@ -164,11 +168,11 @@ export function SignupScreen({ onDone, onBack }) {
         <Field id="district" label={t('district')} placeholder={t('districtPh')} {...fieldProps('district')} />
 
         <label className="grid gap-1.5">
-          <span className="text-[15px] font-semibold text-stone-700">{t('state')}</span>
+          <span className="text-[14px] font-medium text-stone-600">{t('state')}</span>
           <select
             value={form.state}
             onChange={(e) => set('state', e.target.value)}
-            className="h-13 min-h-12 rounded-xl border-2 border-stone-300 bg-white px-3 text-lg focus:border-brand-500 outline-none"
+            className="h-12 rounded-xl bg-white ring-1 ring-stone-300 px-3 text-[16px] outline-none focus:ring-2 focus:ring-brand-500"
           >
             {STATES.map(([en, hi]) => <option key={en} value={en}>{lang === 'hi' ? `${hi} (${en})` : en}</option>)}
           </select>
@@ -181,7 +185,7 @@ export function SignupScreen({ onDone, onBack }) {
         <button
           type="submit"
           disabled={busy}
-          className="mt-2 h-14 rounded-xl bg-brand-700 hover:bg-brand-600 active:bg-brand-800 text-white text-xl font-bold shadow disabled:opacity-60"
+          className="mt-2 h-14 rounded-xl bg-brand-700 hover:bg-brand-600 active:bg-brand-800 text-white text-[18px] font-semibold transition-colors disabled:opacity-60"
         >
           {busy ? t('starting') : t('start')}
         </button>
@@ -194,7 +198,7 @@ export function SignupScreen({ onDone, onBack }) {
         type="button"
         onClick={useDemo}
         disabled={busy}
-        className="w-full min-h-12 rounded-xl border-2 border-brand-200 bg-brand-50 text-brand-800 text-[16px] font-semibold px-4 py-3 hover:bg-brand-100"
+        className="w-full min-h-12 rounded-xl ring-1 ring-brand-200 text-brand-800 text-[15px] font-medium px-4 py-3 hover:bg-brand-50 transition-colors"
       >
         {t('tryDemo')}
       </button>
@@ -208,7 +212,7 @@ function Field({ id, label, value, onChange, error, listening, onMic, required, 
   const errId = `${id}-err`;
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-[15px] font-semibold text-stone-700">
+      <label htmlFor={id} className="text-[14px] font-medium text-stone-600">
         {label}{required && <span className="text-red-600"> *</span>}
       </label>
       <div className="flex gap-2">
@@ -218,7 +222,7 @@ function Field({ id, label, value, onChange, error, listening, onMic, required, 
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errId : undefined}
-          className={`flex-1 min-w-0 h-12 rounded-xl border-2 bg-white px-3 text-lg outline-none focus:border-brand-500 ${error ? 'border-red-400' : 'border-stone-300'}`}
+          className={`flex-1 min-w-0 h-12 rounded-xl bg-white px-3.5 text-[16px] outline-none ring-1 focus:ring-2 focus:ring-brand-500 ${error ? 'ring-red-400' : 'ring-stone-300'}`}
           {...rest}
         />
         {onMic && (
@@ -226,16 +230,13 @@ function Field({ id, label, value, onChange, error, listening, onMic, required, 
             type="button"
             onClick={onMic}
             aria-label={listening ? t('listeningField') : `${t('speakField')}: ${label}`}
-            className={`shrink-0 w-12 h-12 rounded-xl grid place-items-center text-white ${listening ? 'bg-red-600 animate-pulse' : 'bg-brand-700 hover:bg-brand-600'}`}
+            className={`shrink-0 w-12 h-12 rounded-xl grid place-items-center transition-colors ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-brand-50 text-brand-700 hover:bg-brand-100'}`}
           >
-            <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
-              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-            </svg>
+            <MicIcon size={20} />
           </button>
         )}
       </div>
-      {listening && <p className="text-sm text-brand-700">🎙 {t('listeningField')}</p>}
+      {listening && <p className="text-[13px] text-brand-700">{t('listeningField')}</p>}
       {error && <p id={errId} className="text-sm text-red-700">{error}</p>}
     </div>
   );
