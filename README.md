@@ -7,7 +7,20 @@ After a home visit the ASHA taps one button and speaks the way she would report 
 
 ASHA Saathi turns that into a structured record, reads it back in Hindi, and saves it when she says **"haan"**. No forms, no typing.
 
+<p>
+<img src="docs/img/confirm.png" width="200" alt="Read-back and confirm">
+<img src="docs/img/danger.png" width="200" alt="Danger alert">
+<img src="docs/img/answer.png" width="200" alt="Vaccines due this week">
+<img src="docs/img/home.png" width="200" alt="Home screen">
+</p>
+
 Theme: **Healthcare access** · Scaler × Wispr Flow hackathon, Round 2
+
+| | |
+|---|---|
+| **Live demo** | _link added after deploy_ (free Render instance: the first visit after it sleeps takes about a minute) |
+| **Demo video** | _YouTube link added after upload_ (3 min) |
+| **Pitch deck** | [docs/ASHA-Saathi-pitch-deck.pdf](docs/ASHA-Saathi-pitch-deck.pdf) |
 
 ---
 
@@ -145,8 +158,10 @@ shared/        Parser, normaliser, numbers, glossary, read-back, danger signs, a
                (used by server and phone, which is what makes offline mode possible)
 client/        React + Vite + Tailwind mobile-first web app
 test/          59 tests: parser, corrections, danger signs, answers, AI merge (node --test)
+docs/          Pitch deck (PDF + HTML source), demo video script, screenshots
 Dockerfile     Multi-stage build → small runtime image
 docker-compose.yml
+render.yaml    Free live deploy on Render
 ```
 
 ### API
@@ -169,6 +184,17 @@ All household and visit endpoints are scoped to the ASHA in the `X-Asha-Id` head
 | POST | `/api/demo/reset` | Restore the sample data |
 
 ---
+
+## Deploy a free live demo (Render)
+
+The repo includes a [`render.yaml`](render.yaml) Blueprint.
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. **New → Blueprint**, pick this repository, and click **Apply**. Leave the optional keys empty.
+3. When the deploy is green, open the `https://….onrender.com` URL. HTTPS means the microphone works on phones too.
+
+On the free plan the service sleeps after about 15 minutes idle, and there is no persistent disk, so the
+sample data resets whenever it restarts. That is fine for a demo.
 
 ## Roadmap
 

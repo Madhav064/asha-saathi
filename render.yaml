@@ -1,0 +1,16 @@
+# Render Blueprint: free live demo (Dashboard → New → Blueprint → pick this repo).
+# Free instances sleep after ~15 min idle (first visit then takes ~1 min) and have no
+# persistent disk, so the sample data resets on every restart. Fine for a demo.
+services:
+  - type: web
+    name: asha-saathi
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Optional. Leave empty and the app shows "key not set" and uses its built-in engines.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

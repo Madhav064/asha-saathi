@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASHA Saathi: pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --brand: #0b5d5b; --brand-2: #138a85; --brand-50: #eef8f7; --brand-100: #d5eeec;
+    --paper: #faf7f2; --ink: #1f2933; --muted: #5b6670; --line: #e4dfd6; --red: #b42318; --amber: #b54708;
+  }
+  html, body { background: #ccc; }
+  body { font-family: "Segoe UI", "Nirmala UI", system-ui, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide {
+    width: 1280px; height: 720px; padding: 56px 72px 48px; background: var(--paper);
+    position: relative; overflow: hidden; page-break-after: always; break-after: page;
+    display: flex; flex-direction: column;
+  }
+  @media screen { .slide { margin: 24px auto; box-shadow: 0 4px 24px rgba(0,0,0,.15); } }
+  .kicker { font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-2); margin-bottom: 10px; }
+  h1 { font-size: 64px; line-height: 1.05; font-weight: 700; color: var(--brand); letter-spacing: -.01em; }
+  h2 { font-size: 40px; line-height: 1.15; font-weight: 700; color: var(--ink); letter-spacing: -.01em; margin-bottom: 26px; max-width: 1040px; }
+  h3 { font-size: 21px; font-weight: 650; color: var(--brand); margin-bottom: 8px; }
+  p, li { font-size: 20px; line-height: 1.5; }
+  ul { list-style: none; }
+  ul.dots li { padding-left: 22px; position: relative; margin-bottom: 9px; }
+  ul.dots li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-2); }
+  .muted { color: var(--muted); }
+  .small { font-size: 16px; line-height: 1.45; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-size: 13px; color: #8a949c; }
+  .grid { display: grid; gap: 22px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  .card p, .card li { font-size: 17.5px; line-height: 1.45; }
+  .stat .n { font-size: 46px; font-weight: 700; color: var(--brand); line-height: 1.05; }
+  .stat .l { font-size: 17px; color: var(--muted); margin-top: 6px; line-height: 1.35; }
+  .phone { width: 206px; height: 400px; border-radius: 22px; border: 6px solid #1f2933; overflow: hidden; background: #fff; flex: none; }
+  .phone img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .quote { font-size: 23px; line-height: 1.45; background: #fff; border-left: 5px solid var(--brand-2); padding: 16px 22px; border-radius: 0 12px 12px 0; font-style: italic; }
+  table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; vertical-align: top; padding: 11px 16px; font-size: 16px; line-height: 1.4; border-bottom: 1px solid var(--line); }
+  th { background: var(--brand-50); color: var(--brand); font-weight: 650; font-size: 15px; }
+  tr:last-child td { border-bottom: 0; }
+  td b { font-weight: 650; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--brand-50); color: var(--brand); margin-right: 6px; }
+  .flow { display: flex; align-items: stretch; gap: 10px; }
+  .flow .step { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px; }
+  .flow .step b { display: block; color: var(--brand); font-size: 17px; margin-bottom: 4px; }
+  .flow .step span { font-size: 15px; line-height: 1.4; color: var(--muted); display: block; }
+  .flow .arrow { align-self: center; color: var(--brand-2); font-size: 22px; }
+  .cover { background: var(--brand); color: #fff; }
+  .cover h1 { color: #fff; font-size: 76px; }
+  .cover .kicker { color: #a9dcd8; }
+  .phase { border-top: 4px solid var(--brand-2); }
+  .phase .when { font-size: 14px; font-weight: 650; color: var(--brand-2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="slide cover">
+  <div style="display:flex; gap:56px; align-items:center; height:100%;">
+    <div style="flex:1;">
+      <div class="kicker">Scaler × Wispr Flow hackathon · Round 2 · Healthcare access</div>
+      <h1>ASHA Saathi<br><span style="font-weight:600; font-size:56px;">आशा साथी</span></h1>
+      <p style="font-size:30px; line-height:1.35; margin-top:26px; color:#e6f4f2;">The ASHA speaks, the record writes itself.</p>
+      <p style="font-size:20px; margin-top:22px; color:#bfe3df; max-width:640px;">A voice-first visit logger for India's ~10.4 lakh ASHA health workers. She reports a home visit in Hindi or Hinglish, the app fills the record, reads it back, and saves when she says “haan”.</p>
+      <p style="font-size:17px; margin-top:34px; color:#bfe3df;">Code: github.com/Madhav064/asha-saathi · Live demo link and video: in the README</p>
+    </div>
+    <div class="phone" style="border-color:#062f2e; width:236px; height:470px;"><img src="img/confirm.png" alt="Visit read-back screen"></div>
+  </div>
+</section>
+
+<!-- 2. Problem -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>India's frontline health workers spend hours writing instead of caring</h2>
+  <div class="grid g3" style="margin-bottom:26px;">
+    <div class="card stat"><div class="n">~10.4 lakh</div><div class="l">ASHAs, the link between every village and the health system</div></div>
+    <div class="card stat"><div class="n">~1,000</div><div class="l">people each ASHA looks after: pregnant women, newborns, children, the sick</div></div>
+    <div class="card stat"><div class="n">7–15</div><div class="l">paper registers per health worker, with about 2 hours of record keeping a day in one rural time study</div></div>
+  </div>
+  <ul class="dots">
+    <li><b>Records arrive late or incomplete.</b> A BP of 150/100 in the 8th month can sit in a notebook for days before anyone acts on it.</li>
+    <li><b>Existing apps assume typing.</b> English forms, small screens, cheap phones and patchy network. Many ASHAs are more comfortable speaking than typing.</li>
+    <li><b>Her pay depends on the paperwork.</b> Incentives are paid per recorded service, so a missing entry is lost income.</li>
+  </ul>
+  <div class="foot"><span>Sources: NHM/PIB ASHA counts (10.29 lakh in 2025, ~10.4 lakh in 2026); BMC Health Services Research 10:310 (2010) rural record-keeping time study.</span><span>2</span></div>
+</section>
+
+<!-- 3. Solution -->
+<section class="slide">
+  <div class="kicker">The solution</div>
+  <h2>She reports the visit the way she already reports to her ANM: by speaking</h2>
+  <div style="display:flex; gap:40px; align-items:flex-start;">
+    <div style="flex:1;">
+      <div class="quote">“Meena Devi, saatvaan mahina, BP 120 by 80, iron aur calcium ki goli di.”</div>
+      <table style="margin-top:20px;">
+        <tr><th style="width:42%">The app understands</th><th>Saved as</th></tr>
+        <tr><td>Meena Devi</td><td>Meena Devi, wife of Ramu (matched from her household list)</td></tr>
+        <tr><td>saatvaan mahina</td><td>Pregnancy month: 7</td></tr>
+        <tr><td>BP 120 by 80</td><td>Blood pressure: 120/80</td></tr>
+        <tr><td>iron aur calcium ki goli di</td><td>Medicines given: IFA, calcium</td></tr>
+      </table>
+      <p class="small muted" style="margin-top:16px;">Then it reads the record back in Hindi: <i>“मीना देवी, सातवाँ महीना, बीपी 120 बटा 80 … सही है?”</i> She says <b>“haan”</b> to save, or just says the correction (<i>“nahi, BP 130 by 80”</i>).</p>
+    </div>
+    <div class="phone"><img src="img/confirm.png" alt="Read-back and confirm screen"></div>
+  </div>
+  <div class="foot"><span>ASHA Saathi</span><span>3</span></div>
+</section>
+
+<!-- 4. Working prototype -->
+<section class="slide">
+  <div class="kicker">What works today</div>
+  <h2>A working prototype: the full voice flow, end to end</h2>
+  <div style="display:flex; gap:34px;">
+    <div class="grid g2" style="flex:1; gap:16px;">
+      <div class="card"><h3>Voice visit logging</h3><p>Hindi, Hinglish or English. Number words (“ek sau chalis”) become digits. Read-back and spoken “haan / nahi” confirmation.</p></div>
+      <div class="card"><h3>Never guesses</h3><p>Impossible or half-heard values (BP 400/90) are refused and asked again. Unsure values are marked for her to check.</p></div>
+      <div class="card"><h3>Knows her village</h3><p>Two Meenas? It asks which one, and understands “Dinesh wali”. New person? It offers to add the family.</p></div>
+      <div class="card"><h3>Danger alerts</h3><p>High BP with headache, bleeding, a baby not feeding: spoken warning, one clear action (call 108, PHC today), marked high risk.</p></div>
+      <div class="card"><h3>Ask by voice</h3><p>“Is hafte kiska teeka baaki hai?” lists children with vaccines due. Also: who is high risk, incentive so far, a person's last visit.</p></div>
+      <div class="card"><h3>Works offline</h3><p>The phone runs the same parser, queues visits and sends them when the network returns. Opens with no network.</p></div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; align-items:center;">
+      <div class="phone" style="width:190px; height:370px;"><img src="img/danger.png" alt="Danger alert screen"></div>
+      <p class="small muted" style="width:200px; text-align:center;">Danger alert before saving</p>
+    </div>
+  </div>
+  <div class="foot"><span>Hindi and English UI · signup by voice · 59 automated tests · runs with one command: docker compose up</span><span>4</span></div>
+</section>
+
+<!-- 5. How it works -->
+<section class="slide">
+  <div class="kicker">How it works</div>
+  <h2>Our own Hinglish understanding engine, no paid AI required</h2>
+  <div class="flow" style="margin-bottom:24px;">
+    <div class="step"><b>1. Speech</b><span>Browser speech recognition (hi-IN / en-IN), or optional Groq Whisper</span></div><div class="arrow">→</div>
+    <div class="step"><b>2. Normalise</b><span>Devanagari ⇄ Roman, spelling variants folded, number words to digits</span></div><div class="arrow">→</div>
+    <div class="step"><b>3. Understand</b><span>Name, BP, month, medicines, vaccines, symptoms, negation, referral, questions</span></div><div class="arrow">→</div>
+    <div class="step"><b>4. Check</b><span>Range checks, danger signs, vaccine schedule</span></div><div class="arrow">→</div>
+    <div class="step"><b>5. Confirm & save</b><span>Spoken read-back, “haan”, saved to SQLite or the offline queue</span></div>
+  </div>
+  <div class="grid g3">
+    <div class="card"><h3>Built for how ASHAs talk</h3><p>A glossary of the words ASHAs use: <i>tika, sui, goli, sujan, khoon ki kami, doodh nahi pee raha</i>. “sir dard nahi hai” is understood as <b>no</b> headache.</p></div>
+    <div class="card"><h3>One engine, two places</h3><p>The same JavaScript parser runs on the server and on the phone. That is what makes offline mode possible without a second implementation.</p></div>
+    <div class="card"><h3>AI is optional, never trusted blindly</h3><p>With a free Groq or Gemini key, an LLM fills only the gaps. Its numbers pass the same range checks and are shown as unsure until she confirms.</p></div>
+  </div>
+  <div class="foot"><span>Stack: Node 22 (built-in SQLite), Express, React, Vite, Tailwind · Docker</span><span>5</span></div>
+</section>
+
+<!-- 6. Users -->
+<section class="slide">
+  <div class="kicker">Users and scale</div>
+  <h2>Who it is for, and how many</h2>
+  <div style="display:flex; gap:34px;">
+    <div style="flex:1;">
+      <table>
+        <tr><th style="width:30%">Who</th><th style="width:20%">How many</th><th>What they get</th></tr>
+        <tr><td><b>ASHAs</b> (primary users)</td><td>~10.4 lakh</td><td>Log a visit by speaking, no forms; know who needs a vaccine or a referral; see incentive earned.</td></tr>
+        <tr><td><b>Families served</b></td><td>~1,000 people per ASHA</td><td>Danger signs in pregnancy and infancy flagged the same day, not when the register is next read.</td></tr>
+        <tr><td><b>ANMs and block health officers</b></td><td>Supervise groups of ASHAs</td><td>Timely, structured data instead of paper registers (supervisor dashboard is next on the roadmap).</td></tr>
+        <tr><td><b>NHM / state health departments</b></td><td>Every state with ASHAs</td><td>Better data completeness for maternal and child health programmes and incentive payments.</td></tr>
+      </table>
+      <p class="small muted" style="margin-top:16px;">First target: Hindi-speaking states, where the prototype's language support already works. Other languages need a new glossary and number words, not a new engine.</p>
+    </div>
+    <div class="phone" style="width:190px; height:370px;"><img src="img/answer.png" alt="Vaccines due answer"></div>
+  </div>
+  <div class="foot"><span>ASHA Saathi</span><span>6</span></div>
+</section>
+
+<!-- 7. Dependencies -->
+<section class="slide">
+  <div class="kicker">Dependencies and risk</div>
+  <h2>What we depend on, and what happens if it gets costly or stops</h2>
+  <table>
+    <tr><th style="width:21%">Dependency</th><th style="width:21%">Cost today</th><th>If it gets costly or stops</th></tr>
+    <tr><td><b>Browser speech recognition</b> (Chrome on Android)</td><td>Free, built into the phone</td><td>Typing works today with the same parser. Optional Groq Whisper is already wired. Next fallback: open Indian-language speech models (AI4Bharat, Bhashini) self-hosted.</td></tr>
+    <tr><td><b>Groq / Gemini</b> (optional AI)</td><td>Free tier; off by default</td><td>Nothing breaks: the app runs fully on its built-in parser and shows “key not set”. AI only fills gaps.</td></tr>
+    <tr><td><b>Wispr Flow</b></td><td>Not used: the API is approval-only</td><td>No dependency. It would plug into the same optional speech-engine slot if access is granted.</td></tr>
+    <tr><td><b>Hosting</b></td><td>Free tier (Render) for the demo</td><td>It is one Docker image: runs on any VPS, a state NIC data centre, or a laptop at the block office.</td></tr>
+    <tr><td><b>Open-source stack</b> (Node, React, SQLite)</td><td>Free</td><td>No licence risk. SQLite can move to Postgres when many ASHAs share one server.</td></tr>
+  </table>
+  <p class="small muted" style="margin-top:16px;">The core flow has <b>no per-use API cost</b>: speech runs on the phone and understanding runs on our own code.</p>
+  <div class="foot"><span>ASHA Saathi</span><span>7</span></div>
+</section>
+
+<!-- 8. Trust -->
+<section class="slide">
+  <div class="kicker">Safety and trust</div>
+  <h2>Health data needs care: what we do now, and what comes before real use</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>In the prototype</h3>
+      <ul class="dots" style="margin-top:6px;">
+        <li>Nothing is saved until she hears it read back and says “haan”.</li>
+        <li>Medical numbers are never guessed; out-of-range values are refused.</li>
+        <li>Danger alerts are advice only and always point to a person: 108, the PHC, the ANM.</li>
+        <li>Each ASHA sees only her own households. Sample data is fictional.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Before a real pilot</h3>
+      <ul class="dots" style="margin-top:6px;">
+        <li>Mobile OTP login and encrypted storage on the phone and server.</li>
+        <li>Danger rules and incentive rates reviewed with the district health team (prototype values are placeholders).</li>
+        <li>Consent and data-handling aligned with state health department and ABDM guidelines.</li>
+        <li>Tested on real ASHA speech, with words added from her dialect.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>ASHA Saathi</span><span>8</span></div>
+</section>
+
+<!-- 9. Launch plan -->
+<section class="slide">
+  <div class="kicker">Launch plan</div>
+  <h2>Start with one block, prove time saved, then grow through NHM</h2>
+  <div class="grid g4" style="gap:16px;">
+    <div class="card phase"><div class="when">Now</div><h3>Open prototype</h3><p>Public code, one-command setup, live demo. Collect feedback from ASHAs and public health people.</p></div>
+    <div class="card phase"><div class="when">Months 1–3</div><h3>Pilot: 100 ASHAs</h3><p>One block in a Hindi-speaking district, with an NGO or the district health team. Train in one session; the app teaches by example.</p></div>
+    <div class="card phase"><div class="when">Months 4–9</div><h3>Block to district</h3><p>ANM dashboard, export to existing register formats, OTP login, more dialect words, Android install as an app.</p></div>
+    <div class="card phase"><div class="when">Year 2</div><h3>State adoption</h3><p>Run on state servers under NHM; add languages (glossary + numbers per language); link to state health systems.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:22px; gap:16px;">
+    <div class="card"><h3>Pilot success measures</h3><p>Time to record a visit (paper vs voice) · share of visits recorded the same day · fields understood correctly without edits · danger signs referred the same day · ASHA satisfaction.</p></div>
+    <div class="card"><h3>Who pays</h3><p>Free for ASHAs. Pilot funded through NGO / CSR health grants; scale-up through the state NHM budget for ASHA support, as a low-cost add-on since there is no per-use AI cost.</p></div>
+  </div>
+  <div class="foot"><span>ASHA Saathi</span><span>9</span></div>
+</section>
+
+<!-- 10. Close -->
+<section class="slide cover">
+  <div style="display:flex; gap:56px; align-items:center; height:100%;">
+    <div style="flex:1;">
+      <div class="kicker">Try it</div>
+      <h1 style="font-size:60px;">The ASHA speaks.<br>The record writes itself.</h1>
+      <ul style="margin-top:30px;">
+        <li style="color:#e6f4f2; font-size:21px; margin-bottom:10px;">Run it: <b>docker compose up</b>, open http://localhost:3000. No keys, no .env needed.</li>
+        <li style="color:#e6f4f2; font-size:21px; margin-bottom:10px;">Code: github.com/Madhav064/asha-saathi</li>
+        <li style="color:#e6f4f2; font-size:21px; margin-bottom:10px;">Live demo and 3-minute video: linked at the top of the README</li>
+        <li style="color:#e6f4f2; font-size:21px;">Say: “Meena Devi, saatvaan mahina, BP 120 by 80, iron ki goli di”</li>
+      </ul>
+    </div>
+    <div class="phone" style="border-color:#062f2e; width:236px; height:470px;"><img src="img/home.png" alt="Home screen"></div>
+  </div>
+</section>
+
+</body>
+</html>
