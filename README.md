@@ -42,9 +42,9 @@ Requires Node.js 22.13+ (uses the built-in `node:sqlite`).
 
 1. **Choose a language:** हिन्दी or English. This sets every label, the spoken prompts,
    the speech recognition language (`hi-IN` / `en-IN`) and the read-back. Switch any time
-   with the **EN / हि** button in the top bar.
+   with the **EN / हिन्दी** button in the top bar.
 2. **Create a profile:** name, village, district, state and an optional mobile number.
-   Every field has a 🎙 button, so the form can be filled by voice. A new profile gets
+   Every field has a mic button, so the form can be filled by voice. A new profile gets
    10 sample families so the app can be tried right away.
 3. Or tap **Try the demo profile (Kamla Devi, Rampur)** to skip signup.
 
@@ -64,10 +64,17 @@ Tap the mic and say (Hindi, Hinglish or English numbers all work):
 | "Sunita Yadav ka BP 140 tha" | Only half a BP: it asks again for just the BP |
 | "Pooja Kumari BP 400 by 90" | Impossible value: refused, asked again. Never guessed |
 | "Seema Rani, BP 120 by 60, severe headache, medicine given, recommended to a hospital" | Seema Rani is not on the list, so it offers **Add "Seema Rani" as a new family** (name pre-filled), then continues the same visit with BP, headache, medicine and the hospital referral |
+| "Meena Devi, BP 150 by 100, sir dard aur pair mein sujan" | **Danger alert**: spoken and shown in red, *"ध्यान दें: बीपी ज़्यादा और सिर दर्द। आज ही PHC भेजें।"*; she is marked high risk |
+| "Pari doodh nahi pee rahi" | Danger alert for a baby not feeding |
+| "Is hafte kiska teeka baaki hai?" | Answers by voice and lists each child with the doses due (national schedule), overdue ones in amber |
+| "Is mahine mera incentive kitna bana?" | Visits this month and an estimated incentive (example rates) |
+| "Meena Devi ka record batao" | Reads out her last visit |
+| "High risk kaun hai?" | Lists high-risk people and why |
 | During read-back: "haan" | Saves |
 | During read-back: "nahi, BP 130 by 80" | Corrects just that field and reads back again |
 
-Or press **⌨ लिखकर बताएँ** and type the same sentences.
+Or press **लिखकर बताएँ / Type instead** and type the same sentences. The three tiles on the home screen
+(visits this month, vaccines due, high risk) open the same answers with a tap.
 
 ---
 
@@ -106,6 +113,27 @@ Or press **⌨ लिखकर बताएँ** and type the same sentences.
 | Missing or impossible value | Yellow row, asks only for that field, never saves a guess |
 | Wrong value after read-back | Say the correction, or tap **बदलें** and edit |
 | No mic permission / unsupported browser | Falls back to the text box with the same parser |
+| No network | The phone understands the visit itself (same parser, shared code), saves it in a queue, and sends it when the network is back. Vaccines-due and high-risk answers work offline too |
+
+### Danger signs (advisory only)
+
+`shared/danger.js` checks every visit before saving: high BP (and high BP with headache, blurred
+vision or swelling), bleeding, fits, reduced baby movement, severe abdominal pain, severe anaemia,
+fever in a young baby, a baby not feeding, diarrhoea with vomiting. Each gives one clear action:
+call 108, refer to the PHC today, show to the ANM soon, or give ORS. The server re-checks on save
+and marks the person **high risk**.
+
+### Optional AI engines (free tier, off by default)
+
+| Key in `.env` | What it adds |
+|---|---|
+| `GROQ_API_KEY` | Groq **Whisper** speech-to-text (records audio, better on dialects) and Groq LLM extraction |
+| `GEMINI_API_KEY` | Gemini extraction |
+
+The AI only **fills gaps** the built-in parser left. Its numbers go through the same range checks and
+show as "unsure" until the ASHA confirms them. If the AI fails or times out, the built-in result is
+used unchanged. Model names are configurable (`GROQ_LLM_MODEL`, `GROQ_STT_MODEL`, `GEMINI_MODEL`)
+because providers retire models often.
 
 ---
 
@@ -113,9 +141,10 @@ Or press **⌨ लिखकर बताएँ** and type the same sentences.
 
 ```
 server/        Express API + static hosting (port 3000), SQLite via node:sqlite
-shared/        Parser, normaliser, numbers, glossary, Hindi read-back (used by server and client)
+shared/        Parser, normaliser, numbers, glossary, read-back, danger signs, answers, vaccine schedule
+               (used by server and phone, which is what makes offline mode possible)
 client/        React + Vite + Tailwind mobile-first web app
-test/          Parser tests (node --test)
+test/          59 tests: parser, corrections, danger signs, answers, AI merge (node --test)
 Dockerfile     Multi-stage build → small runtime image
 docker-compose.yml
 ```
@@ -133,17 +162,17 @@ All household and visit endpoints are scoped to the ASHA in the `X-Asha-Id` head
 | POST | `/api/beneficiaries` | Add a family member: `{ name, type, relation_name?, pregnancy_month?, age_months?, age? }` |
 | GET | `/api/beneficiaries/:id` | One record with visit history |
 | POST | `/api/parse` | `{ text, lang }` → structured fields + read-back in Hindi or English |
-| POST | `/api/visits` | Save a confirmed visit (validated, idempotent by `client_id`) |
+| POST | `/api/visits` | Save a confirmed visit (validated, danger re-checked, idempotent by `client_id`) |
+| GET | `/api/answer/:id` | `vaccines_due` · `incentive` · `high_risk` · `record` |
+| GET | `/api/summary` | Numbers for the home tiles |
+| POST | `/api/transcribe` | Audio → text with Groq Whisper (only with `GROQ_API_KEY`, else "key not set") |
 | POST | `/api/demo/reset` | Restore the sample data |
 
 ---
 
 ## Roadmap
 
-- **Next:** danger-sign alerts (high BP + swelling → "आज ही PHC भेजें"), voice questions
-  ("is hafte kiska teeka baaki hai?", "mera incentive kitna bana?"), offline queue with sync,
-  optional Groq Whisper / Gemini engines for harder dialects.
-- **Later:** supervisor (ANM) dashboard, anganwadi and ANM workflows, Bhashini / IndicASR models.
+- **Next:** supervisor (ANM) dashboard, anganwadi and ANM workflows, Bhashini / IndicASR models.
 
 *Sample data is fictional. Incentive amounts and danger rules in this prototype are simplified
 placeholders, not official guidance, and alerts are advisory only.*

@@ -193,6 +193,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 
 // Static React build + SPA fallback
 if (fs.existsSync(DIST)) {
+  app.get('/sw.js', (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(DIST, 'sw.js')); });
   app.use(express.static(DIST, { index: false, maxAge: '1h' }));
   app.get(/.*/, (_req, res) => res.sendFile(path.join(DIST, 'index.html')));
 } else {
