@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEMO_ASHA, seedBeneficiaries, pregnancyMonthFromLmp, ageInMonths } from './seed.js';
 import { nextDose } from '../shared/vaccines.js';
+import { checkDanger } from '../shared/danger.js';
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -74,6 +75,8 @@ function ensureColumn(table, name, ddl) {
 }
 ensureColumn('beneficiaries', 'asha_id', 'INTEGER NOT NULL DEFAULT 1');
 ensureColumn('beneficiaries', 'notes_hi', 'TEXT');
+ensureColumn('beneficiaries', 'risk_reason', 'TEXT');
+ensureColumn('visits', 'danger', "TEXT NOT NULL DEFAULT '[]'");
 db.exec('CREATE INDEX IF NOT EXISTS idx_beneficiaries_asha ON beneficiaries(asha_id)');
 
 const json = (s, fallback) => {
@@ -86,6 +89,7 @@ function hydrate(row) {
     ...row,
     vaccines_given: json(row.vaccines_given, []),
     high_risk: Boolean(row.high_risk),
+    risk_reason: json(row.risk_reason, null),
     pregnancy_month: row.type === 'pregnant' ? pregnancyMonthFromLmp(row.lmp) : null,
     age_months: row.type === 'child' ? ageInMonths(row.dob) : null,
   };
@@ -93,7 +97,7 @@ function hydrate(row) {
 
 function hydrateVisit(row) {
   if (!row) return null;
-  return { ...row, fields: json(row.fields, {}) };
+  return { ...row, fields: json(row.fields, {}), danger: json(row.danger, []) };
 }
 
 function hydrateAsha(row) {
@@ -249,6 +253,15 @@ export function getBeneficiary(ashaId, id) {
   return b;
 }
 
+/** Visits recorded since the 1st of this month (for the incentive answer and tiles). */
+export function visitsThisMonth(ashaId) {
+  return db.prepare(`
+    SELECT v.*, b.name, b.name_hi, b.type
+    FROM visits v JOIN beneficiaries b ON b.id = v.beneficiary_id
+    WHERE b.asha_id = ? AND v.visited_at >= date('now', 'start of month')
+    ORDER BY v.visited_at DESC`).all(ashaId).map(hydrateVisit);
+}
+
 export function recentVisits(ashaId, limit = 10) {
   return db.prepare(`
     SELECT v.*, b.name, b.name_hi, b.type
@@ -271,12 +284,20 @@ export function saveVisit(ashaId, { beneficiary_id, fields, raw_text, source = '
     if (dup) return { visit: hydrateVisit(dup), duplicate: true };
   }
 
+  // Danger signs are re-checked here so the record never depends on the phone's copy
+  const danger = checkDanger(fields, hydrate(b));
+
   db.exec('BEGIN');
   try {
     const info = db.prepare(`
-      INSERT INTO visits (beneficiary_id, visit_type, fields, raw_text, source, engine, client_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(beneficiary_id, visit_type, JSON.stringify(fields ?? {}), raw_text ?? null, source, engine, client_id);
+      INSERT INTO visits (beneficiary_id, visit_type, fields, raw_text, source, engine, client_id, danger)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(beneficiary_id, visit_type, JSON.stringify(fields ?? {}), raw_text ?? null, source, engine, client_id, JSON.stringify(danger));
+    if (danger.length) {
+      // High risk stays on until the ANM clears it; the reason is the latest sign
+      db.prepare('UPDATE beneficiaries SET high_risk = 1, risk_reason = ? WHERE id = ?')
+        .run(JSON.stringify({ hi: danger[0].hi, en: danger[0].en }), beneficiary_id);
+    }
 
     const bp = fields?.bp?.value ?? fields?.bp;
     if (bp?.systolic && bp?.diastolic) {

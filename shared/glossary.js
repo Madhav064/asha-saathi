@@ -45,7 +45,7 @@ export const VACCINES = [
   { id: 'ipv', hi: 'आईपीवी', en: 'fIPV', phrases: ['ipv', 'fipv', 'aipivi'] },
   { id: 'mr', hi: 'खसरा (MR)', en: 'MR (measles-rubella)',
     phrases: ['mr', 'measles', 'khasra', 'khasara', 'emaar', 'em ar', 'chechak'] },
-  { id: 'dpt', hi: 'डीपीटी बूस्टर', en: 'DPT booster', phrases: ['dpt', 'dipiti', 'booster', 'bustar'] },
+  { id: 'dpt', hi: 'डीपीटी', en: 'DPT', phrases: ['dpt', 'dipiti', 'booster', 'bustar'] },
   { id: 'hepb', hi: 'हेपेटाइटिस बी', en: 'Hepatitis B', phrases: ['hepatitis', 'hepb', 'hep b', 'hepetaitis'] },
   { id: 'je', hi: 'जेई', en: 'JE (Japanese encephalitis)', phrases: ['je', 'jei', 'japani bukhar', 'dimagi bukhar ka tika'] },
 ];

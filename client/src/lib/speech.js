@@ -149,3 +149,74 @@ export function listen({ lang = 'hi-IN', onInterim, maxMs = 15000 } = {}) {
 
   return { promise, stop: () => { try { rec.stop(); } catch { /* already stopped */ } } };
 }
+
+// ---------------------------------------------------------------------------
+// Recorded speech -> server transcription (Groq Whisper, only with a key)
+// ---------------------------------------------------------------------------
+
+export const recorderSupport = typeof window !== 'undefined' && 'MediaRecorder' in window && !!navigator.mediaDevices?.getUserMedia;
+
+/**
+ * Record until she stops talking (about 1.5 s of silence after speech), the
+ * mic is tapped, or maxMs passes; then hand the audio to `transcribe(blob)`.
+ * Same shape as listen(): { promise, stop }.
+ */
+export function listenRecorded({ transcribe, maxMs = 15000, silenceMs = 1500 } = {}) {
+  let stopNow = () => {};
+  const promise = new Promise((resolve, reject) => {
+    (async () => {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      } catch (err) {
+        reject(new Error(err?.name === 'NotFoundError' ? 'no_mic' : 'mic_denied'));
+        return;
+      }
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+      const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+
+      // Simple voice-activity detection on the input level
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      let heard = false;
+      let lastLoud = Date.now();
+      const started = Date.now();
+      const tick = setInterval(() => {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += (v - 128) ** 2;
+        const rms = Math.sqrt(sum / buf.length);
+        if (rms > 8) { heard = true; lastLoud = Date.now(); }
+        const quietFor = Date.now() - lastLoud;
+        if ((heard && quietFor > silenceMs) || Date.now() - started > maxMs || (!heard && Date.now() - started > 6000)) finish();
+      }, 100);
+
+      let done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        clearInterval(tick);
+        if (rec.state !== 'inactive') rec.stop();
+      }
+      stopNow = finish;
+
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        ctx.close().catch(() => {});
+        if (!heard || !chunks.length) { resolve(''); return; }
+        try {
+          resolve(await transcribe(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })));
+        } catch (err) {
+          reject(new Error(err?.offline ? 'network' : 'stt_error'));
+        }
+      };
+      rec.start(250);
+    })();
+  });
+  return { promise, stop: () => stopNow() };
+}

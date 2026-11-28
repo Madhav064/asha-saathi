@@ -10,22 +10,24 @@ export function engineStatus() {
     gemini: has('GEMINI_API_KEY'),
     wispr: has('WISPR_API_KEY'),
   };
+  const note = (ready) => (ready ? null : 'key not set');
   return {
     keys,
     speechToText: {
-      active: 'browser',
+      // Groq Whisper is used when its key is set; otherwise the browser's recognition
+      active: keys.groq ? 'groq-whisper' : 'browser',
       options: [
-        { id: 'browser', label: 'Browser speech recognition (hi-IN)', ready: true },
-        { id: 'groq-whisper', label: 'Groq Whisper', ready: keys.groq, note: keys.groq ? null : 'key not set' },
-        { id: 'wispr', label: 'Wispr Flow', ready: keys.wispr, note: keys.wispr ? null : 'key not set' },
+        { id: 'browser', label: 'Browser speech recognition', ready: true },
+        { id: 'groq-whisper', label: 'Groq Whisper', ready: keys.groq, note: note(keys.groq) },
+        { id: 'wispr', label: 'Wispr Flow (approval-only API, not wired yet)', ready: false, note: keys.wispr ? 'not wired yet' : 'key not set' },
       ],
     },
     understanding: {
-      active: 'builtin',
+      active: keys.groq ? 'builtin+groq' : keys.gemini ? 'builtin+gemini' : 'builtin',
       options: [
         { id: 'builtin', label: 'Built-in Hinglish parser (offline)', ready: true },
-        { id: 'groq', label: 'Groq LLM', ready: keys.groq, note: keys.groq ? null : 'key not set' },
-        { id: 'gemini', label: 'Gemini', ready: keys.gemini, note: keys.gemini ? null : 'key not set' },
+        { id: 'groq', label: 'Groq LLM', ready: keys.groq, note: note(keys.groq) },
+        { id: 'gemini', label: 'Gemini', ready: keys.gemini, note: note(keys.gemini) },
       ],
     },
   };

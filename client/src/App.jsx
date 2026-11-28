@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, setAshaId } from './lib/api.js';
+import { cache, queue, flushQueue } from './lib/offline.js';
 import { setMuted, speechSupport } from './lib/speech.js';
 import { LangContext, makeT } from './lib/i18n.jsx';
 import { useVisitFlow } from './hooks/useVisitFlow.js';
 import Header, { engineLines } from './components/Header.jsx';
 import Banner from './components/Banner.jsx';
 import Avatar from './components/Avatar.jsx';
+import AnswerCard from './components/AnswerCard.jsx';
+import SummaryTiles from './components/SummaryTiles.jsx';
 import { MicIcon, UsersIcon, ChevronRight } from './components/Icons.jsx';
 import VoicePanel from './components/VoicePanel.jsx';
 import ConfirmCard from './components/ConfirmCard.jsx';
@@ -88,6 +91,9 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
   const [status, setStatus] = useState(null);
   const [people, setPeople] = useState([]);
   const [recent, setRecent] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [offline, setOffline] = useState(false);
+  const [pending, setPending] = useState(() => queue.list());
   const [view, setView] = useState({ name: 'home' });
   const [muted, setMutedState] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -96,26 +102,65 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [s, p, r] = await Promise.all([api.status(), api.beneficiaries(), api.recentVisits(8)]);
+      const [s, p, r, sum] = await Promise.all([api.status(), api.beneficiaries(), api.recentVisits(8), api.summary()]);
       setStatus(s);
+      setSummary(sum);
       setPeople(p);
       setRecent(r);
       setLoadError(false);
+      setOffline(false);
+      cache.save({ status: s, people: p, recent: r, summary: sum });
     } catch (err) {
       // Profile no longer exists on the server (e.g. database was reset)
       if (err.status === 401) { onSignOut(); return; }
+      if (err.offline) {
+        // Keep working from the last copy saved on the phone
+        const c = cache.load();
+        if (c) { setStatus(c.status); setPeople(c.people); setRecent(c.recent); setSummary(c.summary); }
+        setOffline(true);
+        setLoadError(!c);
+        return;
+      }
       setLoadError(true);
     }
   }, [onSignOut]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  // Send visits saved offline as soon as the network is back
+  useEffect(() => {
+    const onQueue = () => setPending(queue.list());
+    const trySync = async () => {
+      if (!queue.list().length) return;
+      const sent = await flushQueue();
+      if (sent) { setNotice(t('synced', sent)); refresh(); setRefreshKey((k) => k + 1); }
+    };
+    window.addEventListener('asha-queue', onQueue);
+    window.addEventListener('online', trySync);
+    trySync();
+    const timer = setInterval(trySync, 15000);
+    return () => { window.removeEventListener('asha-queue', onQueue); window.removeEventListener('online', trySync); clearInterval(timer); };
+  }, [refresh, t]);
   useEffect(() => { if (justSignedUp) onSignedUpSeen(); }, [justSignedUp, onSignedUpSeen]);
 
   const flow = useVisitFlow({
     people,
     lang,
     t,
-    onSaved: () => { refresh(); setRefreshKey((k) => k + 1); },
+    sttEngine: status?.engines?.speechToText?.active === 'groq-whisper' ? 'groq' : 'browser',
+    onSaved: (d, info) => {
+      if (info?.offline) {
+        // Show it straight away in the list, marked as not sent yet
+        setRecent((r) => [{
+          id: `local-${info.payload.client_id}`, beneficiary_id: d.person.id, name: d.person.name, name_hi: d.person.name_hi,
+          type: d.person.type, visited_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+          fields: info.payload.fields, pending: true,
+        }, ...r]);
+        return;
+      }
+      refresh();
+      setRefreshKey((k) => k + 1);
+    },
     onPeopleChanged: refresh,
   });
 
@@ -131,7 +176,7 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
     setView({ name: 'home' });
     setNotice(t('resetDone'));
   };
-  const inFlow = ['choose', 'asking', 'confirm', 'saving', 'saved'].includes(flow.phase) && flow.draft;
+  const inFlow = (['choose', 'asking', 'confirm', 'saving', 'saved'].includes(flow.phase) && flow.draft) || flow.phase === 'answer';
 
   return (
     <div className="min-h-full flex flex-col max-w-md mx-auto bg-paper">
@@ -152,6 +197,8 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
             {t('serverDown')} <button className="underline font-medium" onClick={refresh}>{t('retry')}</button>
           </Banner>
         )}
+        {offline && <Banner tone="info">{t('offlineBanner')}</Banner>}
+        {pending.length > 0 && <Banner tone="warn">{t('pendingSync', pending.length)}</Banner>}
         {notice && view.name === 'home' && !inFlow && (
           <Banner tone="ok" onClose={() => setNotice(null)} closeLabel={t('cancel')}>{notice}</Banner>
         )}
@@ -171,8 +218,21 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
 
             {flow.phase === 'choose' && <PersonPicker flow={flow} people={people} />}
             {['asking', 'confirm', 'saving', 'saved'].includes(flow.phase) && <ConfirmCard flow={flow} />}
+            {flow.phase === 'answer' && (
+              <AnswerCard
+                answer={flow.answer}
+                onClose={flow.closeAnswer}
+                onOpenPerson={(id) => { flow.closeAnswer(); setView({ name: 'patient', id }); }}
+              />
+            )}
 
             {!inFlow && <TextFallback flow={flow} open={flow.showText} onOpen={() => flow.setShowText(true)} />}
+
+            {!inFlow && summary && (
+              <section className="px-4 pt-6">
+                <SummaryTiles summary={summary} onAsk={flow.ask} />
+              </section>
+            )}
 
             {!inFlow && (
               <section className="px-4 pt-6">
@@ -188,11 +248,14 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
                       <li key={v.id}>
                         <button type="button" onClick={() => setView({ name: 'patient', id: v.beneficiary_id })}
                           className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-stone-50 active:bg-stone-100 transition-colors">
-                          <Avatar name={displayName(v, lang)} type={v.type} size={36} />
+                          <span className="relative">
+                            <Avatar name={displayName(v, lang)} type={v.type} size={36} />
+                            {v.danger?.length > 0 && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-red-500 ring-2 ring-white" aria-label={t('highRisk')} />}
+                          </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-baseline justify-between gap-2">
                               <span className="font-semibold text-ink truncate">{displayName(v, lang)}</span>
-                              <span className="text-[12px] text-stone-400 shrink-0">{formatDate(v.visited_at, lang)}</span>
+                              <span className={`text-[12px] shrink-0 ${v.pending ? 'text-amber-700' : 'text-stone-400'}`}>{v.pending ? t('pendingShort') : formatDate(v.visited_at, lang)}</span>
                             </span>
                             <span className="block text-[14px] text-stone-600 line-clamp-2 leading-snug">
                               {buildReadback(v.fields, null, { question: false, lang }) || '—'}

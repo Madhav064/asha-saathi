@@ -8,7 +8,7 @@ import { matchesQuery } from './PersonPicker.jsx';
 import AddPerson from './AddPerson.jsx';
 import PersonRow from './PersonRow.jsx';
 import Avatar from './Avatar.jsx';
-import { PlusIcon, SearchIcon, ChevronLeft, MicIcon, KeyboardIcon } from './Icons.jsx';
+import { PlusIcon, SearchIcon, ChevronLeft, MicIcon, KeyboardIcon, AlertIcon } from './Icons.jsx';
 import { buildReadback } from '@shared/readback.js';
 
 const GROUPS = ['pregnant', 'child', 'other'];
@@ -127,6 +127,12 @@ export function PatientDetail({ id, onBack, refreshKey }) {
             </div>
           ))}
         </dl>
+        {p.high_risk && (
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 text-red-800 px-3 py-2 text-[14px]">
+            <AlertIcon size={16} className="mt-0.5 shrink-0" />
+            <span><span className="font-semibold">{t('highRisk')}</span>{p.risk_reason?.[lang] ? ` · ${p.risk_reason[lang]}` : ''}</span>
+          </p>
+        )}
         {note && <p className="mt-3 text-[14px] text-stone-600 bg-stone-50 rounded-xl px-3 py-2">{note}</p>}
       </div>
 
@@ -137,7 +143,7 @@ export function PatientDetail({ id, onBack, refreshKey }) {
         <ol className="relative ml-2 border-l border-stone-200">
           {p.visits.map((v) => (
             <li key={v.id} className="relative pl-5 pb-4 last:pb-0">
-              <span className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-paper" />
+              <span className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ring-4 ring-paper ${v.danger?.length ? 'bg-red-500' : 'bg-brand-500'}`} />
               <div className="flex items-center justify-between text-[12px] text-stone-400">
                 <span>{formatDate(v.visited_at, lang)}</span>
                 <span className="inline-flex items-center gap-1">
@@ -147,6 +153,9 @@ export function PatientDetail({ id, onBack, refreshKey }) {
               </div>
               <div className="mt-1 rounded-xl bg-white ring-1 ring-stone-200/80 px-3.5 py-2.5">
                 <p className="text-[15px] text-ink leading-snug">{buildReadback(v.fields, null, { question: false, lang }) || '—'}</p>
+                {v.danger?.length > 0 && (
+                  <p className="mt-1 flex items-center gap-1.5 text-[13px] text-red-700"><AlertIcon size={13} />{v.danger.map((d) => d[lang]).join(', ')}</p>
+                )}
                 {v.raw_text && <p className="mt-1 text-[12px] text-stone-400 italic">“{v.raw_text}”</p>}
               </div>
             </li>

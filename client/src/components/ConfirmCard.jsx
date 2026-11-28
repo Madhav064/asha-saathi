@@ -6,6 +6,8 @@ import { FIELD_ORDER, FIELD_META, fieldLabel, formatValue, conceptLabel, TYPE_BA
 import { useLang, displayName, altName } from '../lib/i18n.jsx';
 import Avatar from './Avatar.jsx';
 import { CheckIcon, PencilIcon, XIcon, AlertIcon, MicIcon } from './Icons.jsx';
+import DangerAlert from './DangerAlert.jsx';
+import { checkDanger } from '@shared/danger.js';
 
 export default function ConfirmCard({ flow }) {
   const { lang, t } = useLang();
@@ -30,6 +32,8 @@ export default function ConfirmCard({ flow }) {
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge.cls}`}>{badge[lang]}</span>
       </div>
+
+      <DangerAlert dangers={checkDanger(draft.fields, p)} />
 
       <ul className="border-t border-stone-100 divide-y divide-stone-100">
         {keys.map((k) => (

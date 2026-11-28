@@ -10,16 +10,22 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { api, newClientId } from '../lib/api.js';
-import { listen, speak, stopSpeaking, speechSupport } from '../lib/speech.js';
+import { listen, listenRecorded, recorderSupport, speak, stopSpeaking, speechSupport } from '../lib/speech.js';
 import { ASK_FIELD } from '../lib/fields.js';
 import { LANGS, displayName } from '../lib/i18n.jsx';
 import { buildReadback } from '@shared/readback.js';
 import { applyCorrection, pickCandidate, VISIT_TYPE_FOR } from '@shared/corrections.js';
 import { guessName } from '@shared/names.js';
+import { checkDanger, dangerSentence } from '@shared/danger.js';
+import { answerVaccinesDue, answerHighRisk } from '@shared/answers.js';
+import { parseUtterance } from '@shared/parser.js';
+import { queue } from '../lib/offline.js';
 
 const MIC_ERROR_KEY = { mic_denied: 'micDenied', no_mic: 'noMic', network: 'sttNetwork', unsupported: 'sttUnsupported' };
 
-export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t }) {
+export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t, sttEngine = 'browser' }) {
+  // Groq Whisper (when its key is set and the phone can record) or the browser's own recognition
+  const useWhisper = sttEngine === 'groq' && recorderSupport;
   const speechLang = LANGS[lang]?.speech || 'hi-IN';
   const SAY = new Proxy({}, { get: (_o, k) => t(`say${k[0].toUpperCase()}${k.slice(1)}`) });
   const [phase, setPhase] = useState('idle');
@@ -31,6 +37,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
   const [editing, setEditing] = useState(false);
   const [showText, setShowText] = useState(!speechSupport.stt);
   const [adding, setAdding] = useState(false); // "add new family" form open in the picker
+  const [answer, setAnswer] = useState(null); // answer card for a spoken question
 
   const runRef = useRef(0);
   const stopRef = useRef(null);
@@ -38,7 +45,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
   const failRef = useRef(0);
   // Set when the mic is blocked/missing. Automatic listening (confirm, ask
   // again) is skipped until the ASHA taps the mic herself and it works.
-  const micBlockedRef = useRef(!speechSupport.stt);
+  const micBlockedRef = useRef(!speechSupport.stt && !recorderSupport);
 
   const setDraft = (d) => { draftRef.current = d; setDraftState(d); };
   const newRun = () => ++runRef.current;
@@ -49,16 +56,37 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     setMessage({ tone, text });
     await speak(text, { lang: speechLang });
   };
+  /**
+   * Understand a sentence: on the server when it can be reached, otherwise on
+   * the phone itself with the same built-in parser (offline mode).
+   */
+  async function parseText(text, l = lang) {
+    try {
+      return await api.parse(text, l);
+    } catch (err) {
+      if (!err.offline) throw err;
+      const r = parseUtterance(text, { beneficiaries: people });
+      r.offline = true;
+      if (r.intent === 'question') {
+        r.answer = r.question === 'vaccines_due' ? answerVaccinesDue(people, l)
+          : r.question === 'high_risk' ? answerHighRisk(people, l)
+            : { id: r.question, title: t('offlineTitle'), speech: t('needsConnection'), items: [] };
+      }
+      return r;
+    }
+  }
   const warnText = (w) => (lang === 'en' ? w.message_en || w.message_hi : w.message_hi);
 
   // ---- listening -----------------------------------------------------------
 
   async function hear(purpose, run) {
-    if (!speechSupport.stt) { setShowText(true); return null; }
+    if (!speechSupport.stt && !useWhisper) { setShowText(true); return null; }
     if (micBlockedRef.current && purpose !== 'visit') return null;
     setListeningFor(purpose);
     setTranscript('');
-    const { promise, stop } = listen({ lang: speechLang, onInterim: setTranscript });
+    const { promise, stop } = useWhisper
+      ? listenRecorded({ transcribe: (blob) => api.transcribe(blob, lang) })
+      : listen({ lang: speechLang, onInterim: setTranscript });
     stopRef.current = stop;
     try {
       const text = await promise;
@@ -118,7 +146,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     setPhase('thinking');
     let result;
     try {
-      result = await api.parse(text, lang);
+      result = await parseText(text, lang);
     } catch {
       if (stale(run)) return;
       setPhase('idle');
@@ -127,7 +155,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     }
     if (stale(run)) return;
 
-    if (result.intent === 'question') { setPhase('idle'); await say(SAY.questionLater); return; }
+    if (result.intent === 'question') { await showAnswer(result.answer, run); return; }
     if (result.intent === 'confirm_yes' || result.intent === 'confirm_no') { setPhase('idle'); await say(SAY.visitFirst, 'warn'); return; }
     if (result.intent !== 'visit') {
       failRef.current += 1;
@@ -174,7 +202,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     const text = await hear('choose', run);
     if (stale(run) || !text) return;
     try {
-      const r = await api.parse(text, lang);
+      const r = await parseText(text, lang);
       if (stale(run)) return;
       const cands = draftRef.current?.candidates ?? [];
       if (!cands.length && !r.beneficiary && (r.intent === 'confirm_yes' || /(jod|jor|add|naya|nayi|new)/i.test(r.normalized))) {
@@ -207,7 +235,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
 
   async function askField(field, question, run) {
     const ask = ASK_FIELD[field];
-    if (!ask || !speechSupport.stt || micBlockedRef.current) return null;
+    if (!ask || (!speechSupport.stt && !useWhisper) || micBlockedRef.current) return null;
     setPhase('asking');
     setAskingField(field);
     try {
@@ -217,7 +245,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
         const text = await hear(`field:${field}`, run);
         if (stale(run) || text === null) return null;
         if (!text) continue;
-        const r = await api.parse(`${ask.prefix ?? ''}${text}${ask.suffix ?? ''}`, lang);
+        const r = await parseText(`${ask.prefix ?? ''}${text}${ask.suffix ?? ''}`, lang);
         if (stale(run)) return null;
         if (r.fields[field]) return { ...r.fields[field], confidence: 'high', askedAgain: true };
       }
@@ -247,8 +275,15 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
   }
 
   async function confirmLoop(run) {
+    let spokenDanger = '';
     for (let round = 0; round < 4; round++) {
       const d = draftRef.current;
+      const alert = dangerSentence(checkDanger(d.fields, d.person), displayName(d.person, lang), lang);
+      if (alert && alert !== spokenDanger) {
+        spokenDanger = alert;
+        await say(alert, 'error');
+        if (stale(run)) return;
+      }
       await say(buildReadback(d.fields, d.person, { lang }));
       if (stale(run)) return;
       let answered = false;
@@ -261,7 +296,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
           return;
         }
         let r;
-        try { r = await api.parse(text, lang); } catch { return; }
+        try { r = await parseText(text, lang); } catch { return; }
         if (stale(run)) return;
         if (r.intent === 'confirm_yes') { await save(run); return; }
         if (r.intent === 'confirm_no') { setEditing(true); await say(SAY.editHint); return; }
@@ -285,32 +320,40 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     stopListening();
     setPhase('saving');
     const fields = Object.fromEntries(Object.entries(d.fields).filter(([, f]) => f?.value !== null && f?.value !== undefined));
+    const payload = {
+      beneficiary_id: d.person.id,
+      visit_type: fields.visit_type?.value ?? null,
+      fields,
+      raw_text: d.raw,
+      source: d.source,
+      engine: d.engine,
+      client_id: d.clientId,
+    };
+    let savedOffline = false;
     try {
-      await api.saveVisit({
-        beneficiary_id: d.person.id,
-        visit_type: fields.visit_type?.value ?? null,
-        fields,
-        raw_text: d.raw,
-        source: d.source,
-        engine: d.engine,
-        client_id: d.clientId,
-      });
+      await api.saveVisit(payload);
     } catch (err) {
       if (stale(run)) return;
-      setPhase('confirm');
-      if (err.status === 422) {
-        setEditing(true);
-        setDraft({ ...d, invalidFields: err.data?.fields ?? [] });
-        await say(SAY.invalid, 'error');
+      if (err.offline) {
+        // No network: keep it on the phone and send it when the network is back
+        queue.add(payload);
+        savedOffline = true;
       } else {
-        await say(SAY.serverDown, 'error');
+        setPhase('confirm');
+        if (err.status === 422) {
+          setEditing(true);
+          setDraft({ ...d, invalidFields: err.data?.fields ?? [] });
+          await say(SAY.invalid, 'error');
+        } else {
+          await say(SAY.serverDown, 'error');
+        }
+        return;
       }
-      return;
     }
     if (stale(run)) return;
     setPhase('saved');
-    onSaved?.(d);
-    await say(SAY.saved, 'ok');
+    onSaved?.(d, { offline: savedOffline, payload });
+    await say(savedOffline ? t('savedOffline') : SAY.saved, 'ok');
     setTimeout(() => {
       if (stale(run)) return;
       setPhase('idle');
@@ -348,6 +391,41 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
     setAskingField(null);
     setMessage(null);
     setAdding(false);
+    setAnswer(null);
+  }
+
+  /** Show and speak the answer to a question ("kiska teeka baaki hai?"). */
+  async function showAnswer(a, run) {
+    setDraft(null);
+    setPhase('answer');
+    setAnswer(a);
+    setMessage(null);
+    if (a?.speech) await speak(a.speech, { lang: speechLang });
+    if (stale(run)) return;
+  }
+
+  /** Ask a question directly (home tiles). Falls back to the phone's own data offline. */
+  async function ask(id) {
+    const run = newRun();
+    stopListening();
+    stopSpeaking();
+    let a = null;
+    try {
+      a = await api.answer(id, lang);
+    } catch {
+      if (id === 'vaccines_due') a = answerVaccinesDue(people, lang);
+      else if (id === 'high_risk') a = answerHighRisk(people, lang);
+      else a = { id, title: t('offlineTitle'), speech: t('needsConnection'), items: [] };
+    }
+    if (stale(run)) return;
+    await showAnswer(a, run);
+  }
+
+  function closeAnswer() {
+    newRun();
+    stopSpeaking();
+    setAnswer(null);
+    setPhase('idle');
   }
 
   /** Create the person from the "add new family" form, then continue this visit with her. */
@@ -363,7 +441,8 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t 
   }
 
   return {
-    phase, transcript, draft, message, listeningFor, askingField, editing, showText, adding,
+    phase, transcript, draft, message, listeningFor, askingField, editing, showText, adding, answer,
+    ask, closeAnswer,
     startAdd: () => { newRun(); stopListening(); stopSpeaking(); setListeningFor(null); setAdding(true); },
     cancelAdd: () => setAdding(false),
     addPerson,

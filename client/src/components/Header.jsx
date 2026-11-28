@@ -5,7 +5,8 @@ import { MicSolid, SpeakerIcon, SpeakerOffIcon, DotsIcon, GlobeIcon, RefreshIcon
 
 export function engineLines(status, t) {
   const aiReady = status?.engines?.understanding?.options?.some((o) => o.id !== 'builtin' && o.ready);
-  return [speechSupport.stt ? t('voiceChip') : t('voiceChipNone'), aiReady ? t('aiOn') : t('aiOff')];
+  const whisper = status?.engines?.speechToText?.active === 'groq-whisper';
+  return [whisper ? t('voiceWhisper') : speechSupport.stt ? t('voiceChip') : t('voiceChipNone'), aiReady ? t('aiOn') : t('aiOff')];
 }
 
 export default function Header({ asha, status, muted, onToggleMute, onSwitchLang, onSignOut, onResetDemo }) {

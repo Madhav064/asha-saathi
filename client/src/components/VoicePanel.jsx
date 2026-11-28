@@ -53,6 +53,7 @@ export default function VoicePanel({ flow, disabled }) {
         <div className="mt-3 max-w-xs">
           <p className="text-[14px] text-stone-500">{t('example')}</p>
           <p className="mt-1 text-[15px] text-stone-800 leading-snug">{t('exampleText')}</p>
+          <p className="mt-2 text-[13px] text-stone-400">{t('askHint')} <span className="text-stone-600">{t('askExample')}</span></p>
         </div>
       )}
       {hintKey && (

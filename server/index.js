@@ -7,9 +7,13 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   seedIfEmpty, resetDemo, getAsha, validateAsha, createAsha, setAshaLanguage,
-  listBeneficiaries, getBeneficiary, recentVisits, saveVisit, validateBeneficiary, createBeneficiary,
+  listBeneficiaries, getBeneficiary, recentVisits, saveVisit, validateBeneficiary, createBeneficiary, visitsThisMonth,
 } from './db.js';
+import { checkDanger } from '../shared/danger.js';
+import { answerVaccinesDue, answerHighRisk, answerIncentive, answerRecord } from '../shared/answers.js';
+import { dueVaccines } from '../shared/vaccines.js';
 import { engineStatus } from './engines.js';
+import { enhanceWithAI, transcribe, aiAvailable } from './ai.js';
 import { parseUtterance } from '../shared/parser.js';
 import { buildReadback } from '../shared/readback.js';
 
@@ -87,14 +91,63 @@ api.get('/visits', withAsha, (req, res) => {
 
 // Understand one spoken note. Returns structured fields + the read-back
 // sentence in the ASHA's language (hi / en).
-api.post('/parse', withAsha, (req, res) => {
+api.post('/parse', withAsha, async (req, res) => {
   const text = String(req.body?.text ?? '').slice(0, 2000);
   const lang = req.body?.lang === 'en' ? 'en' : 'hi';
   const beneficiaries = listBeneficiaries(req.asha.id);
-  const result = parseUtterance(text, { beneficiaries });
+  let result = parseUtterance(text, { beneficiaries });
+  // Optional AI (only with a key): fills gaps the built-in parser left
+  const ai = aiAvailable();
+  if ((ai.groq || ai.gemini) && (result.intent === 'visit' || result.intent === 'unknown')) {
+    result = await enhanceWithAI(result, text, beneficiaries);
+  }
   const person = result.beneficiary ? beneficiaries.find((b) => b.id === result.beneficiary.id) : null;
   result.readback = result.intent === 'visit' ? buildReadback(result.fields, person, { lang }) : null;
+  if (result.intent === 'visit') result.danger = checkDanger(result.fields, person);
+  if (result.intent === 'question') result.answer = answer(req.asha.id, result.question, lang, beneficiaries, result.beneficiary?.id);
   res.json(result);
+});
+
+function answer(ashaId, question, lang, people, personId) {
+  switch (question) {
+    case 'vaccines_due': return answerVaccinesDue(people, lang);
+    case 'high_risk': return answerHighRisk(people, lang);
+    case 'incentive': return answerIncentive(visitsThisMonth(ashaId), lang);
+    case 'record': return answerRecord(personId ? getBeneficiary(ashaId, personId) : null, lang);
+    default: return null;
+  }
+}
+
+api.get('/answer/:id', withAsha, (req, res) => {
+  const lang = req.query.lang === 'en' ? 'en' : 'hi';
+  const a = answer(req.asha.id, req.params.id, lang, listBeneficiaries(req.asha.id), Number(req.query.person) || null);
+  if (!a) return res.status(404).json({ error: 'unknown_question' });
+  res.json(a);
+});
+
+// Numbers for the "this month" tiles on the home screen
+api.get('/summary', withAsha, (req, res) => {
+  const people = listBeneficiaries(req.asha.id);
+  const month = visitsThisMonth(req.asha.id);
+  res.json({
+    visits_month: month.length,
+    high_risk: people.filter((p) => p.high_risk).length,
+    vaccines_due: people.filter((p) => p.type === 'child' && dueVaccines(p).length).length,
+    incentive: answerIncentive(month, 'en').total,
+  });
+});
+
+// Speech to text with Groq Whisper (only when GROQ_API_KEY is set; the app
+// otherwise uses the browser's own recognition and never calls this).
+api.post('/transcribe', withAsha, express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '10mb' }), async (req, res) => {
+  if (!aiAvailable().groq) return res.status(503).json({ error: 'key not set' });
+  if (!req.body?.length) return res.status(400).json({ error: 'no_audio' });
+  try {
+    const text = await transcribe(req.body, req.get('content-type') || 'audio/webm', req.query.lang === 'en' ? 'en' : 'hi');
+    res.json({ text });
+  } catch (e) {
+    res.status(e.status || 502).json({ error: e.message });
+  }
 });
 
 // Validation mirrors the parser's ranges, so a hand-edited value can't sneak
