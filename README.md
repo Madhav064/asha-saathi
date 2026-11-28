@@ -18,7 +18,7 @@ Theme: **Healthcare access** · Scaler × Wispr Flow hackathon, Round 2
 
 | | |
 |---|---|
-| **Live demo** | _link added after deploy_ (free Render instance: the first visit after it sleeps takes about a minute) |
+| **Live demo** | **https://asha-saathi-jf5y.onrender.com** (free Render instance: the first visit after it sleeps takes about a minute; open in Chrome and allow the mic) |
 | **Demo video** | _YouTube link added after upload_ (3 min) |
 | **Pitch deck** | [docs/ASHA-Saathi-pitch-deck.pdf](docs/ASHA-Saathi-pitch-deck.pdf) |
 

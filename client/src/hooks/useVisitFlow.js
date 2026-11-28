@@ -86,7 +86,7 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t,
     setTranscript('');
     const { promise, stop } = useWhisper
       ? listenRecorded({ transcribe: (blob) => api.transcribe(blob, lang) })
-      : listen({ lang: speechLang, onInterim: setTranscript });
+      : listen({ lang: speechLang, onInterim: (s) => { if (!stale(run)) setTranscript(s); } });
     stopRef.current = stop;
     try {
       const text = await promise;
@@ -99,8 +99,12 @@ export function useVisitFlow({ people, onSaved, onPeopleChanged, lang = 'hi', t,
       setMessage({ tone: 'error', text: t(MIC_ERROR_KEY[err.message] || 'sttUnsupported') });
       return null;
     } finally {
-      stopRef.current = null;
-      if (!stale(run)) setListeningFor(null);
+      // Clear the listening state even when a tap (save, cancel, pick a person)
+      // interrupted this session, unless a newer session has already started.
+      if (stopRef.current === stop) {
+        stopRef.current = null;
+        setListeningFor(null);
+      }
     }
   }
 
