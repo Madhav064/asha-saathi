@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLang, displayName } from '../lib/i18n.jsx';
-import { speechSupport } from '../lib/speech.js';
 import { MicSolid, SpeakerIcon, SpeakerOffIcon, DotsIcon, GlobeIcon, RefreshIcon, LogoutIcon } from './Icons.jsx';
 
-export function engineLines(status, t) {
-  const aiReady = status?.engines?.understanding?.options?.some((o) => o.id !== 'builtin' && o.ready);
-  const whisper = status?.engines?.speechToText?.active === 'groq-whisper';
-  return [whisper ? t('voiceWhisper') : speechSupport.stt ? t('voiceChip') : t('voiceChipNone'), aiReady ? t('aiOn') : t('aiOff')];
-}
-
-export default function Header({ asha, status, muted, onToggleMute, onSwitchLang, onSignOut, onResetDemo }) {
+export default function Header({ asha, muted, onToggleMute, onSwitchLang, onSignOut, onResetDemo }) {
   const { lang, t } = useLang();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -56,11 +49,6 @@ export default function Header({ asha, status, muted, onToggleMute, onSwitchLang
               <MenuItem icon={<GlobeIcon size={18} />} onClick={() => { setMenuOpen(false); onSwitchLang(); }}>{t('switchLang')}</MenuItem>
               <MenuItem icon={<RefreshIcon size={18} />} onClick={() => { setMenuOpen(false); onResetDemo(); }}>{t('resetDemo')}</MenuItem>
               <MenuItem icon={<LogoutIcon size={18} />} onClick={() => { setMenuOpen(false); onSignOut(); }}>{t('signOut')}</MenuItem>
-              {status && (
-                <div className="px-4 py-3 bg-stone-50 text-[12px] leading-relaxed text-stone-500">
-                  {engineLines(status, t).map((l) => <p key={l}>{l}</p>)}
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -72,7 +60,7 @@ export default function Header({ asha, status, muted, onToggleMute, onSwitchLang
 function MenuItem({ icon, onClick, children }) {
   return (
     <button type="button" role="menuitem" onClick={onClick}
-      className="w-full flex items-center gap-3 text-left px-4 py-3 text-[15px] hover:bg-stone-50 active:bg-stone-100 border-b border-stone-100">
+      className="w-full flex items-center gap-3 text-left px-4 py-3 text-[15px] hover:bg-stone-50 active:bg-stone-100 border-b border-stone-100 last:border-b-0">
       <span className="text-stone-500">{icon}</span>
       {children}
     </button>

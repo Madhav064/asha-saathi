@@ -4,7 +4,7 @@ import { cache, queue, flushQueue } from './lib/offline.js';
 import { setMuted, speechSupport } from './lib/speech.js';
 import { LangContext, makeT } from './lib/i18n.jsx';
 import { useVisitFlow } from './hooks/useVisitFlow.js';
-import Header, { engineLines } from './components/Header.jsx';
+import Header from './components/Header.jsx';
 import Banner from './components/Banner.jsx';
 import Avatar from './components/Avatar.jsx';
 import AnswerCard from './components/AnswerCard.jsx';
@@ -182,7 +182,6 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
     <div className="min-h-full flex flex-col max-w-md mx-auto bg-paper">
       <Header
         asha={status?.asha}
-        status={status}
         muted={muted}
         onToggleMute={toggleMute}
         onSwitchLang={switchLang}
@@ -266,9 +265,6 @@ function MainApp({ justSignedUp, onSignedUpSeen, onSignOut }) {
                       </li>
                     ))}
                   </ul>
-                )}
-                {status && (
-                  <p className="mt-6 text-center text-[12px] text-stone-400">{engineLines(status, t).join(' · ')}</p>
                 )}
               </section>
             )}

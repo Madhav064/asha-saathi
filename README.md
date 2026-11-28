@@ -34,7 +34,7 @@ Open **http://localhost:3000** in **Chrome** (desktop or Android) and allow the 
 
 - No `.env` file and no API keys are needed. The app starts and works fully offline from AI services:
   speech uses the browser's built-in Hindi recognition, and understanding uses our own Hinglish parser.
-- Optional keys only add extra engines. See [`.env.example`](.env.example). Anything without a key shows **"key not set"**.
+- Optional keys only add extra engines. See [`.env.example`](.env.example). Anything without a key reports **"key not set"** at [`/api/status`](http://localhost:3000/api/status).
 - Sample data (one ASHA, 10 households in Rampur, Sitapur, UP) loads on first start.
 
 > The microphone only works on `http://localhost` or `https://`. If you open the app from another device by IP address, use the text box, or put it behind HTTPS.
