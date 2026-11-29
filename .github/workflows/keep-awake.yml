@@ -1,0 +1,25 @@
+# Keeps the free Render demo from sleeping (it sleeps after ~15 min without traffic).
+# GitHub may start scheduled runs a few minutes late; every 5 minutes leaves room for that.
+name: Keep live demo awake
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Ping the live demo
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 90 https://asha-saathi-jf5y.onrender.com/api/health; then
+              echo; echo "Live demo is awake"; exit 0
+            fi
+            sleep 15
+          done
+          echo "Live demo did not answer"; exit 1

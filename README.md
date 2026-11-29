@@ -194,7 +194,8 @@ The repo includes a [`render.yaml`](render.yaml) Blueprint.
 3. When the deploy is green, open the `https://….onrender.com` URL. HTTPS means the microphone works on phones too.
 
 On the free plan the service sleeps after about 15 minutes idle, and there is no persistent disk, so the
-sample data resets whenever it restarts. That is fine for a demo.
+sample data resets whenever it restarts. That is fine for a demo. A GitHub Actions workflow
+([`keep-awake.yml`](.github/workflows/keep-awake.yml)) pings it every 5 minutes so it stays awake.
 
 ## Roadmap
 
